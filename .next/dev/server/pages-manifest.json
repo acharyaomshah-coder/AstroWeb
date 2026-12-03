@@ -2,10 +2,20 @@
   "/": "pages/index.js",
   "/_app": "pages/_app.js",
   "/_document": "pages/_document.js",
-  "/_error": "pages/_error.js",
+  "/admin": "pages/admin.js",
+  "/admin/appointments": "pages/admin/appointments.js",
+  "/admin/consultations": "pages/admin/consultations.js",
+  "/admin/products": "pages/admin/products.js",
   "/api/blog": "pages/api/blog.js",
   "/api/horoscope": "pages/api/horoscope.js",
   "/api/muhurat": "pages/api/muhurat.js",
   "/api/panchang": "pages/api/panchang.js",
-  "/api/videos": "pages/api/videos.js"
+  "/api/paypal/capture-order": "pages/api/paypal/capture-order.js",
+  "/api/paypal/config": "pages/api/paypal/config.js",
+  "/api/paypal/create-order": "pages/api/paypal/create-order.js",
+  "/api/paypal/fail-order": "pages/api/paypal/fail-order.js",
+  "/api/users": "pages/api/users.js",
+  "/api/videos": "pages/api/videos.js",
+  "/login": "pages/login.js",
+  "/profile": "pages/profile.js"
 }

@@ -1,0 +1,3 @@
+{
+  "/api/paypal/create-order": "pages/api/paypal/create-order.js"
+}

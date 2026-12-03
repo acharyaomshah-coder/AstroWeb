@@ -2,8 +2,23 @@ self.__BUILD_MANIFEST = {
   "/": [
     "static/chunks/pages/index.js"
   ],
-  "/_error": [
-    "static/chunks/pages/_error.js"
+  "/admin": [
+    "static/chunks/pages/admin.js"
+  ],
+  "/admin/appointments": [
+    "static/chunks/pages/admin/appointments.js"
+  ],
+  "/admin/consultations": [
+    "static/chunks/pages/admin/consultations.js"
+  ],
+  "/admin/products": [
+    "static/chunks/pages/admin/products.js"
+  ],
+  "/login": [
+    "static/chunks/pages/login.js"
+  ],
+  "/profile": [
+    "static/chunks/pages/profile.js"
   ],
   "__rewrites": {
     "afterFiles": [],
@@ -29,11 +44,17 @@ self.__BUILD_MANIFEST = {
     "/admin/testimonials",
     "/admin/videos",
     "/api/appointments",
+    "/api/appointments/[id]/status",
     "/api/blog",
     "/api/blog/[slug]",
     "/api/horoscope",
     "/api/muhurat",
     "/api/panchang",
+    "/api/paypal/capture-order",
+    "/api/paypal/config",
+    "/api/paypal/create-order",
+    "/api/paypal/fail-order",
+    "/api/paypal/webhook",
     "/api/products",
     "/api/products/[id]",
     "/api/testimonials",

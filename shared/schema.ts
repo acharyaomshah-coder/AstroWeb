@@ -53,15 +53,32 @@ export const appointments = pgTable("appointments", {
   name: text("name").notNull(),
   email: text("email").notNull(),
   phone: text("phone").notNull(),
+  birthDetails: text("birth_details"),
+  birthPlace: text("birth_place"),
   date: text("date").notNull(),
   time: text("time").notNull(),
-  consultationType: text("consultation_type").notNull(), // Personal, Business, Relationship, Health
+  consultationId: text("consultation_id"),
+  consultationType: text("consultation_type").notNull(), // Service name
+  propertyAreaSqFt: integer("property_area_sqft"),
   message: text("message"),
   status: text("status").default("pending"), // pending, accepted, declined, completed
-  paymentStatus: text("payment_status").default("pending"), // pending, completed, failed
+  paymentStatus: text("payment_status").default("pending"), // pending, pending_verification, completed, failed, cancelled, refunded
+  paymentProvider: text("payment_provider").default("paypal"),
+  amountInr: decimal("amount_inr", { precision: 10, scale: 2 }),
+  gstInr: decimal("gst_inr", { precision: 10, scale: 2 }),
+  totalInr: decimal("total_inr", { precision: 10, scale: 2 }),
+  amountUsd: decimal("amount_usd", { precision: 10, scale: 2 }),
+  exchangeRate: decimal("exchange_rate", { precision: 10, scale: 6 }),
+  currency: text("currency").default("USD"),
+  paypalOrderId: text("paypal_order_id"),
+  paypalCaptureId: text("paypal_capture_id"),
+  paypalPayerEmail: text("paypal_payer_email"),
+  paymentFailureReason: text("payment_failure_reason"),
+  paidAt: timestamp("paid_at"),
   razorpayOrderId: text("razorpay_order_id"),
   razorpayPaymentId: text("razorpay_payment_id"),
   createdAt: timestamp("created_at").default(sql`now()`),
+  updatedAt: timestamp("updated_at").default(sql`now()`),
 });
 
 export const insertAppointmentSchema = createInsertSchema(appointments).omit({

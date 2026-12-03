@@ -1,0 +1,3 @@
+{
+  "/api/paypal/fail-order": "pages/api/paypal/fail-order.js"
+}

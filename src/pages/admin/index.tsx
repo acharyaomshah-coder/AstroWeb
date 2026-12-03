@@ -73,14 +73,16 @@ export default function AdminDashboard() {
         try {
             setLoadingStats(true);
 
-            // Fetch appointments
+            // Fetch paid appointments only
             const { count: totalAppointments } = await supabase
                 .from("appointments")
-                .select("*", { count: "exact", head: true });
+                .select("*", { count: "exact", head: true })
+                .eq("payment_status", "completed");
 
             const { count: pendingAppointments } = await supabase
                 .from("appointments")
                 .select("*", { count: "exact", head: true })
+                .eq("payment_status", "completed")
                 .eq("status", "pending");
 
             // Fetch products
@@ -154,6 +156,14 @@ export default function AdminDashboard() {
     }
 
     const adminSections = [
+        {
+            title: "Appointments",
+            description: "View consultation bookings & PayPal payments",
+            icon: Calendar,
+            href: "/admin/appointments",
+            count: stats.totalAppointments,
+            color: "from-amber-500 to-orange-600",
+        },
         {
             title: "Panchang",
             description: "Manage daily panchang details",

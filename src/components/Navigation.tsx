@@ -214,8 +214,8 @@ export function Navigation() {
 
             {user ? (
               <div className="flex items-center gap-2">
-                <Link href="/profile">
-                  <Button variant="ghost" size="icon" data-testid="button-profile">
+                <Link href={isAdmin ? "/admin" : "/profile"}>
+                  <Button variant="ghost" size="icon" data-testid="button-profile" title={isAdmin ? "Admin Dashboard" : "Profile"}>
                     <User className="h-5 w-5" />
                   </Button>
                 </Link>

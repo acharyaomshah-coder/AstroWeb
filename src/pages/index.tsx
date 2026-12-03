@@ -10,17 +10,15 @@ import { BlogSection } from "@/components/BlogSection";
 import { FAQSection } from "@/components/FAQSection";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { Mail, Phone, MapPin, Play, ExternalLink, GraduationCap, Microscope, BookOpen, Calendar as CalendarIcon } from "lucide-react";
+import { Mail, Phone, Play, Calendar as CalendarIcon } from "lucide-react";
 import { SiWhatsapp } from "react-icons/si";
-import { toast } from "@/hooks/use-toast";
-import { Calendar } from "@/components/ui/calendar";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { ConsultationBookingSection } from "@/components/ConsultationBookingSection";
 
 interface Course {
   id: string;
@@ -231,69 +229,6 @@ export default function Home() {
   ];
 
 
-  // Booking state
-  const [bookingDate, setBookingDate] = useState<Date | undefined>(new Date());
-  const [selectedTime, setSelectedTime] = useState<string | null>(null);
-  const [consultationType, setConsultationType] = useState("");
-
-  const [services, setServices] = useState<any[]>([]);
-  const [isLoadingServices, setIsLoadingServices] = useState(true);
-
-  // Fetch consultations dynamically
-  useEffect(() => {
-    const fetchServices = async () => {
-      try {
-        const { data, error } = await supabase
-          .from("consultations")
-          .select("*")
-          .order("position", { ascending: true });
-
-        if (!error && data) {
-          setServices(data);
-        } else {
-            setServices([]); // fallback
-        }
-      } catch (error) {
-        console.error("Error fetching services:", error);
-      } finally {
-        setIsLoadingServices(false);
-      }
-    };
-    fetchServices();
-  }, []);
-
-  const timeSlots = [
-    { label: "09:00 AM - 10:00 AM", short: "9:00 - 10:00 AM", period: "Morning Slot 1" },
-    { label: "10:00 AM - 11:00 AM", short: "10:00 - 11:00 AM", period: "Morning Slot 2" },
-    { label: "11:00 AM - 12:00 PM", short: "11:00 AM - 12:00 PM", period: "Midday Slot 1" },
-    { label: "12:00 PM - 01:00 PM", short: "12:00 - 1:00 PM", period: "Midday Slot 2" },
-  ];
-
-  const handleBookingSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-
-    if (!consultationType) {
-      toast({
-        title: "Selection Required",
-        description: "Please select a consultation service first.",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    const name = (form.querySelector("#name") as HTMLInputElement)?.value;
-    const phone = (form.querySelector("#phone") as HTMLInputElement)?.value;
-    const birthDetails = (form.querySelector("#birth-details") as HTMLInputElement)?.value;
-    const birthPlace = (form.querySelector("#birth-place") as HTMLInputElement)?.value;
-    const message = (form.querySelector("#message") as HTMLTextAreaElement)?.value;
-
-    const whatsappMessage = `Hello Aacharya Om shah,%0A%0AI would like to book a *${consultationType}* consultation.%0A%0A*Name:* ${name}%0A*Phone:* ${phone}%0A*Birth Details:* ${birthDetails}%0A*Birth Place:* ${birthPlace}%0A*Preferred Date:* ${bookingDate?.toLocaleDateString()}%0A*Preferred Time:* ${selectedTime}%0A%0A*Additional Message:* ${message || "N/A"}`;
-    const adminPhoneNumber = "918527530910";
-    window.open(`https://wa.me/${adminPhoneNumber}?text=${whatsappMessage}`, "_blank");
-  };
-
-
   const features = [
     {
       icon: Shield,
@@ -451,168 +386,7 @@ export default function Home() {
             </div>
           </div>
           <div className="max-w-6xl mx-auto px-4 lg:px-8">
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
-              <div className="lg:col-span-1">
-                <Card className="h-full">
-                  <CardContent className="p-6 text-center space-y-4">
-                    <div className="relative mb-2">
-                      <Avatar className="w-32 h-32 mx-auto border-4 border-accent/20">
-                        <AvatarImage src="/WhatsApp Image 2026-01-03 at 17.07.18.jpeg" className="object-cover" />
-                        <AvatarFallback>AOS</AvatarFallback>
-                      </Avatar>
-                    </div>
-                    <div>
-                      <h3 className="font-serif text-2xl font-bold">Aacharya Om Shah</h3>
-                      <p className="text-accent font-medium text-sm">Astrologer</p>
-                      <p className="text-muted-foreground text-xs italic">(Karmic Consultant)</p>
-                    </div>
-
-                    <div className="space-y-3 text-[11px] text-muted-foreground border-t pt-4 text-left">
-                      <p className="flex items-start gap-3">
-                        <Badge variant="outline" className="w-[60px] h-4 px-0 justify-center text-[9px] uppercase flex-shrink-0">Acharya</Badge>
-                        <span className="flex-1">Jyotish, BVB-Delhi (Gold Medal)</span>
-                      </p>
-                      <p className="flex items-start gap-3">
-                        <Badge variant="outline" className="w-[60px] h-4 px-0 justify-center text-[9px] uppercase flex-shrink-0">Diploma</Badge>
-                        <span className="flex-1">Medical Astrology, Vaastu Shastra & Palmistry</span>
-                      </p>
-                      <p className="flex items-start gap-3">
-                        <Badge variant="outline" className="w-[60px] h-4 px-0 justify-center text-[9px] uppercase flex-shrink-0">Academic</Badge>
-                        <span className="flex-1">PhD (Astrology) Research Scholar <br /> M.A.(Astrology) <br /> Pre-PhD (Molecular Medicine) <br /> M.Sc.(Medical Microbiology)</span>
-                      </p>
-                    </div>
-
-                    <div className="pt-4 border-t">
-                      <p className="text-xs text-muted-foreground mb-1 uppercase tracking-wider">Consultation Fee</p>
-                      <div className="font-bold text-accent text-lg">
-                        {services.find(s => s.name === consultationType)?.price || "Select Service"}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-
-              <div className="lg:col-span-2">
-                <Card>
-                  <CardContent className="p-8">
-                    <form onSubmit={handleBookingSubmit} className="space-y-6">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label>Full Name</Label>
-                          <Input id="name" placeholder="Your Name" required />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Phone Number</Label>
-                          <Input id="phone" placeholder="Your Phone" required />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Date & Time of Birth</Label>
-                          <Input id="birth-details" placeholder="15 Aug 1990, 10:30 AM" required />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Place of Birth</Label>
-                          <Input id="birth-place" placeholder="City, State, Country" required />
-                        </div>
-                      </div>
-
-                      <div className="space-y-4">
-                        <Label>Select Service</Label>
-                        <div className="grid grid-cols-1 gap-3">
-                          {services.map((service) => (
-                            <div
-                              key={service.id}
-                              onClick={() => setConsultationType(service.name)}
-                              className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${consultationType === service.name ? "border-accent bg-accent/5" : "border-border"
-                                }`}
-                            >
-                              <div className="flex justify-between items-center mb-1">
-                                <h4 className="font-bold">{service.name}</h4>
-                                <span className="text-accent font-bold">{service.price}</span>
-                              </div>
-                              <p className="text-xs text-muted-foreground">{service.description}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                          <Label>Select Date</Label>
-                          <div className="border rounded-md p-2 flex justify-center bg-background">
-                            <Calendar
-                              mode="single"
-                              selected={bookingDate}
-                              onSelect={setBookingDate}
-                              disabled={(d) => d < new Date() || d.getDay() === 0}
-                            />
-                          </div>
-                        </div>
-                        <div className="space-y-4">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-sm font-semibold">Select Time Slot</Label>
-                            <span className="text-xs text-muted-foreground flex items-center gap-1">
-                              <Clock className="w-3.5 h-3.5 text-accent" /> 60 mins / slot
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            {timeSlots.map((slot) => {
-                              const isSelected = selectedTime === slot.label;
-                              return (
-                                <button
-                                  key={slot.label}
-                                  type="button"
-                                  onClick={() => setSelectedTime(slot.label)}
-                                  className={`relative text-left p-3 rounded-xl border transition-all duration-200 flex items-center justify-between group ${
-                                    isSelected
-                                      ? "bg-accent/10 border-accent shadow-sm ring-2 ring-accent/30"
-                                      : "bg-background/80 hover:bg-muted/50 border-border/70 hover:border-accent/40"
-                                  }`}
-                                >
-                                  <div className="space-y-0.5">
-                                    <div className="flex items-center gap-1.5">
-                                      <span className={`text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full ${
-                                        isSelected ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"
-                                      }`}>
-                                        {slot.period}
-                                      </span>
-                                    </div>
-                                    <p className={`text-xs font-semibold ${isSelected ? "text-accent" : "text-foreground group-hover:text-accent"} transition-colors`}>
-                                      {slot.label}
-                                    </p>
-                                  </div>
-
-                                  <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${
-                                    isSelected
-                                      ? "bg-accent border-accent text-white"
-                                      : "border-muted-foreground/30 group-hover:border-accent/50"
-                                  }`}>
-                                    {isSelected ? (
-                                      <CheckCircle2 className="w-3.5 h-3.5" />
-                                    ) : (
-                                      <span className="w-1.5 h-1.5 rounded-full bg-transparent group-hover:bg-accent/40" />
-                                    )}
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
-                          <div className="space-y-2">
-                            <Label>Additional Message</Label>
-                            <Textarea id="message" placeholder="Optional questions..." rows={3} />
-                          </div>
-                        </div>
-                      </div>
-
-                      <Button type="submit" size="lg" className="w-full bg-accent hover:bg-accent/90">
-                        Book via WhatsApp
-                      </Button>
-                    </form>
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
+            <ConsultationBookingSection />
           </div>
         </section>
 

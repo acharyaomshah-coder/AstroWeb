@@ -8,18 +8,28 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Calendar, Clock, Mail, Phone, User, CheckCircle, XCircle, Loader2 } from "lucide-react";
+import { SiWhatsapp } from "react-icons/si";
+import { getAdminEmailUrl, getAdminWhatsAppUrl } from "@/lib/appointmentContact";
 
 interface Appointment {
     id: string;
     name: string;
     email: string;
     phone: string;
+    birth_details?: string | null;
+    birth_place?: string | null;
     date: string;
     time: string;
     consultation_type: string;
+    property_area_sqft?: number | null;
     message: string;
     status: string;
     payment_status: string;
+    total_inr?: number | string | null;
+    amount_usd?: number | string | null;
+    paypal_order_id?: string | null;
+    paypal_capture_id?: string | null;
+    payment_failure_reason?: string | null;
     created_at: string;
 }
 
@@ -49,6 +59,7 @@ export default function AdminAppointments() {
             const { data, error } = await supabase
                 .from("appointments")
                 .select("*")
+                .eq("payment_status", "completed")
                 .order("created_at", { ascending: false });
 
             if (error) throw error;
@@ -124,10 +135,16 @@ export default function AdminAppointments() {
         switch (status) {
             case "pending":
                 return <Badge variant="outline" className="border-yellow-300 text-yellow-700">Payment Pending</Badge>;
+            case "pending_verification":
+                return <Badge variant="outline" className="border-amber-400 text-amber-700">Pending Review</Badge>;
             case "completed":
                 return <Badge variant="outline" className="border-green-300 text-green-700">Paid</Badge>;
             case "failed":
                 return <Badge variant="outline" className="border-red-300 text-red-700">Failed</Badge>;
+            case "cancelled":
+                return <Badge variant="outline" className="border-amber-300 text-amber-700">Cancelled</Badge>;
+            case "refunded":
+                return <Badge variant="outline" className="border-slate-300 text-slate-700">Refunded</Badge>;
             default:
                 return <Badge variant="outline">{status}</Badge>;
         }
@@ -240,7 +257,10 @@ export default function AdminAppointments() {
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                                             <div>
                                                 <p className="text-sm text-muted-foreground mb-1">Consultation Type</p>
-                                                <p className="font-semibold capitalize">{appointment.consultation_type}</p>
+                                                <p className="font-semibold capitalize">
+                                                    {appointment.consultation_type}
+                                                    {appointment.property_area_sqft ? ` (${appointment.property_area_sqft} sq.ft.)` : ""}
+                                                </p>
                                             </div>
                                             <div>
                                                 <p className="text-sm text-muted-foreground mb-1">Appointment Date & Time</p>
@@ -251,7 +271,38 @@ export default function AdminAppointments() {
                                                     <span className="font-semibold">{appointment.time}</span>
                                                 </div>
                                             </div>
+                                            {(appointment.amount_usd || appointment.total_inr) && (
+                                                <div>
+                                                    <p className="text-sm text-muted-foreground mb-1">Payment Amount</p>
+                                                    <p className="font-semibold text-accent">
+                                                        {appointment.amount_usd ? `$${Number(appointment.amount_usd).toFixed(2)} USD` : ""}
+                                                        {appointment.total_inr ? ` (₹${Number(appointment.total_inr).toLocaleString("en-IN")})` : ""}
+                                                    </p>
+                                                </div>
+                                            )}
+                                            {(appointment.paypal_order_id || appointment.paypal_capture_id) && (
+                                                <div>
+                                                    <p className="text-sm text-muted-foreground mb-1">PayPal Reference</p>
+                                                    <p className="font-mono text-xs text-muted-foreground">
+                                                        {appointment.paypal_order_id ? `Order: ${appointment.paypal_order_id}` : ""}
+                                                        {appointment.paypal_capture_id ? ` | Capture: ${appointment.paypal_capture_id}` : ""}
+                                                    </p>
+                                                </div>
+                                            )}
                                         </div>
+
+                                        {(appointment.birth_details || appointment.birth_place) && (
+                                            <div className="mb-3 text-xs text-muted-foreground flex flex-wrap gap-4">
+                                                {appointment.birth_details && <span>Birth: {appointment.birth_details}</span>}
+                                                {appointment.birth_place && <span>Place: {appointment.birth_place}</span>}
+                                            </div>
+                                        )}
+
+                                        {appointment.payment_failure_reason && (
+                                            <div className="mb-4 p-2.5 bg-red-50 border border-red-200 rounded-md text-xs text-red-700">
+                                                Payment Note: {appointment.payment_failure_reason}
+                                            </div>
+                                        )}
 
                                         {appointment.message && (
                                             <div className="mb-4 p-3 bg-muted rounded-lg">
@@ -309,6 +360,44 @@ export default function AdminAppointments() {
                                                     Mark as Completed
                                                 </Button>
                                             )}
+                                            <Button
+                                                size="sm"
+                                                className="bg-green-600 hover:bg-green-700 text-white"
+                                                onClick={() =>
+                                                    window.open(
+                                                        getAdminWhatsAppUrl({
+                                                            phone: appointment.phone,
+                                                            name: appointment.name,
+                                                            consultationType: appointment.consultation_type,
+                                                            date: appointment.date,
+                                                            time: appointment.time,
+                                                        }),
+                                                        "_blank"
+                                                    )
+                                                }
+                                            >
+                                                <SiWhatsapp className="h-4 w-4 mr-1.5" />
+                                                WhatsApp
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() =>
+                                                    window.open(
+                                                        getAdminEmailUrl({
+                                                            email: appointment.email,
+                                                            name: appointment.name,
+                                                            consultationType: appointment.consultation_type,
+                                                            date: appointment.date,
+                                                            time: appointment.time,
+                                                        }),
+                                                        "_blank"
+                                                    )
+                                                }
+                                            >
+                                                <Mail className="h-4 w-4 mr-1.5" />
+                                                Email
+                                            </Button>
                                             <Button
                                                 size="sm"
                                                 variant="ghost"
