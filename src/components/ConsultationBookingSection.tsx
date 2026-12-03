@@ -1039,9 +1039,9 @@ export function ConsultationBookingSection({
                               : "border-border hover:border-accent/40"
                               }`}
                           >
-                            <div className="flex justify-between items-center gap-2 mb-1">
-                              <h4 className="font-bold">{service.name}</h4>
-                              <span className="text-accent font-bold text-sm shrink-0">
+                            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-1 sm:gap-4 mb-1.5">
+                              <h4 className="font-bold leading-snug">{service.name}</h4>
+                              <span className="text-accent font-bold text-sm sm:text-right sm:shrink-0">
                                 {service.price}
                               </span>
                             </div>
