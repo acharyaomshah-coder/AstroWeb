@@ -223,8 +223,7 @@ export default function Home() {
   const credentials = [
     { image: "/gold medal.jpeg", title: "Gold Medalist", subtitle: "Jyotish Aacharya , BVB-Delhi", colSpan: "lg:row-span-2" },
     { image: "/award.jpeg", title: "Excellence Award", subtitle: "Best Astrologer 2023", colSpan: "lg:row-span-2" },
-    { image: "/photo_2026-10-28_22-43-11.jpg", title: "M.A. in Astrology", subtitle: "Uttarakhand Open University (First Div)", colSpan: "lg:row-span-2" },
-    { image: "/result.jpeg", title: "Outstanding Result", subtitle: "Proven Track Record", colSpan: "lg:row-span-1" },
+    { image: "/ma-jyotish-degree.jpg", title: "M.A. (Jyotish) Degree", subtitle: "Uttarakhand Open University (First Division)", colSpan: "lg:row-span-2" },
     { image: "/degree.jpeg", title: "Certified Degree", subtitle: "Diploma in Medical Astrology", colSpan: "lg:row-span-1" },
   ];
 
