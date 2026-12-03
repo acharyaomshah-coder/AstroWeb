@@ -112,7 +112,7 @@ export default function Blog() {
                       <img
                         src={post.featuredImage}
                         alt={post.title}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
+                        className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-110"
                       />
                     </div>
                     <CardContent className="p-6 space-y-3">
