@@ -40,9 +40,9 @@ export default function About() {
   return (
     <>
       <SEOHead
-        title="About Vedic Intuition - Aacharya Om Shah"
-        description="Learn about Aacharya Om Shah and Vedic Intuition, a leading source for Vedic Astrology, Vaastu Shastra consultations, and certified courses."
-        keywords={["About Aacharya Om Shah", "Vedic Intuition Profile", "Astrologer Biography", "Astrology Courses"]}
+        title="About Vedic Intuition - Acharya Om Shah"
+        description="Learn about Acharya Om Shah and Vedic Intuition, a leading source for Vedic Astrology, Vaastu Shastra consultations, and certified courses."
+        keywords={["About Acharya Om Shah", "Vedic Intuition Profile", "Astrologer Biography", "Astrology Courses"]}
       />
       <div className="min-h-screen bg-background pb-12">
 
@@ -84,7 +84,7 @@ export default function About() {
                 className="order-1 lg:order-2"
               >
                 <h2 className="font-serif text-4xl md:text-5xl font-bold mb-8 leading-tight">
-                  Aacharya <span className="text-accent italic">Om Shah</span>
+                  Acharya <span className="text-accent italic">Om Shah</span>
                 </h2>
 
                 <div className="space-y-6 text-base text-muted-foreground leading-relaxed">
@@ -192,7 +192,7 @@ export default function About() {
                 Begin Your Spiritual Transformation
               </h2>
               <p className="text-white/90 text-lg max-w-2xl mx-auto mb-10 font-light">
-                Join thousands of satisfied students and clients who have illuminated their paths with Aacharya Om Shah's guidance.
+                Join thousands of satisfied students and clients who have illuminated their paths with Acharya Om Shah's guidance.
               </p>
             </motion.div>
           </section>

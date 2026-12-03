@@ -42,7 +42,7 @@ export const SEOHead = ({
         "@context": "https://schema.org",
         "@type": "LocalBusiness",
         "name": "Vedic Intuition",
-        "image": [`${siteUrl}/favicon.png`, `${siteUrl}/astrologer-om-shah.jpg`],
+        "image": [`${siteUrl}/favicon.png`, `${siteUrl}/WhatsApp Image 2026-01-03 at 17.07.18.jpeg`],
         "url": siteUrl,
         "telephone": "+91-8527530910",
         "priceRange": "₹₹",

@@ -21,7 +21,7 @@ export function FAQSection() {
     },
     {
       question: "How do I enroll in a course or book a consultation?",
-      answer: "You can explore available courses under the Courses tab and submit an enrollment enquiry, or click 'Book Consultation' to schedule a personalized one-on-one session with Aacharya Om Shah."
+      answer: "You can explore available courses under the Courses tab and submit an enrollment enquiry, or click 'Book Consultation' to schedule a personalized one-on-one session with Acharya Om Shah."
     },
     {
       question: "Do you offer astrology consultations?",

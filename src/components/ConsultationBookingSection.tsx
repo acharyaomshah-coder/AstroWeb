@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -500,7 +501,7 @@ export function ConsultationBookingSection({
             setPaymentState("pending_verification");
             setPaymentMessage(
               resData.error ||
-                "Your payment is pending review by PayPal. Your consultation will be confirmed automatically once cleared."
+              "Your payment is pending review by PayPal. Your consultation will be confirmed automatically once cleared."
             );
             setReceipt({
               appointmentId: resData.appointment?.id || cur.appointmentId || "",
@@ -645,24 +646,24 @@ export function ConsultationBookingSection({
       const feeLine = quote?.isValid
         ? `%0A*Consultation Fee:* ₹${quote.totalInr.toLocaleString("en-IN")} (incl. GST)`
         : `%0A*Consultation Fee:* ${selectedService.price}`;
-      const text = `Hello Aacharya Om Shah,%0A%0AI would like to book a *${selectedService.name}* consultation.${areaLine}${feeLine}%0A%0A*Name:* ${name.trim()}%0A*Email:* ${email.trim()}%0A*Phone:* ${phone.trim()}%0A*Birth Details:* ${birthDetails.trim()}%0A*Birth Place:* ${birthPlace.trim()}%0A*Preferred Date:* ${formatLocalDateYYYYMMDD(bookingDate)}%0A*Preferred Time:* ${selectedTime}%0A%0A*Additional Message:* ${message.trim() || "N/A"}`;
+      const text = `Hello Acharya Om Shah,%0A%0AI would like to book a *${selectedService.name}* consultation.${areaLine}${feeLine}%0A%0A*Name:* ${name.trim()}%0A*Email:* ${email.trim()}%0A*Phone:* ${phone.trim()}%0A*Birth Details:* ${birthDetails.trim()}%0A*Birth Place:* ${birthPlace.trim()}%0A*Preferred Date:* ${formatLocalDateYYYYMMDD(bookingDate)}%0A*Preferred Time:* ${selectedTime}%0A%0A*Additional Message:* ${message.trim() || "N/A"}`;
       window.open(`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${text}`, "_blank");
       toast({
         title: "Opening WhatsApp",
-        description: "Send the message to Aacharya Om Shah to complete your booking.",
+        description: "Send the message to Acharya Om Shah to complete your booking.",
       });
       return;
     }
 
     if (mode === "receipt" && receipt) {
       const areaLine = receipt.areaSqFt ? `%0A*Property Area:* ${receipt.areaSqFt} sq. ft.` : "";
-      const text = `Hello Aacharya Om Shah,%0A%0AI have completed my consultation payment via PayPal.%0A%0A*Booking ID:* ${receipt.appointmentId}%0A*Service:* ${receipt.serviceName}${areaLine}%0A*Paid Amount:* ₹${receipt.totalInr.toLocaleString("en-IN")} ($${receipt.amountUsd.toFixed(2)} USD)%0A*PayPal Order ID:* ${receipt.orderId}%0A*PayPal Capture ID:* ${receipt.captureId || "Pending"}%0A*Name:* ${receipt.name}%0A*Email:* ${receipt.email}%0A*Phone:* ${receipt.phone}%0A*Birth Details:* ${receipt.birthDetails}%0A*Birth Place:* ${receipt.birthPlace}%0A*Preferred Date:* ${receipt.date}%0A*Preferred Time:* ${receipt.time}%0A*Message:* ${receipt.message || "N/A"}`;
+      const text = `Hello Acharya Om Shah,%0A%0AI have completed my consultation payment via PayPal.%0A%0A*Booking ID:* ${receipt.appointmentId}%0A*Service:* ${receipt.serviceName}${areaLine}%0A*Paid Amount:* ₹${receipt.totalInr.toLocaleString("en-IN")} ($${receipt.amountUsd.toFixed(2)} USD)%0A*PayPal Order ID:* ${receipt.orderId}%0A*PayPal Capture ID:* ${receipt.captureId || "Pending"}%0A*Name:* ${receipt.name}%0A*Email:* ${receipt.email}%0A*Phone:* ${receipt.phone}%0A*Birth Details:* ${receipt.birthDetails}%0A*Birth Place:* ${receipt.birthPlace}%0A*Preferred Date:* ${receipt.date}%0A*Preferred Time:* ${receipt.time}%0A*Message:* ${receipt.message || "N/A"}`;
       window.open(`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${text}`, "_blank");
       return;
     }
 
     const serviceText = selectedService?.name || "Consultation";
-    const text = `Hello Aacharya Om Shah,%0A%0AI need assistance completing payment for *${serviceText}*.%0A*Name:* ${name || "N/A"}%0A*Email:* ${email || "N/A"}%0A*Phone:* ${phone || "N/A"}%0A*Booking Ref:* ${appointmentId || "Not created yet"}%0A*Issue:* ${paymentMessage || "PayPal checkout assistance"}`;
+    const text = `Hello Acharya Om Shah,%0A%0AI need assistance completing payment for *${serviceText}*.%0A*Name:* ${name || "N/A"}%0A*Email:* ${email || "N/A"}%0A*Phone:* ${phone || "N/A"}%0A*Booking Ref:* ${appointmentId || "Not created yet"}%0A*Issue:* ${paymentMessage || "PayPal checkout assistance"}`;
     window.open(`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${text}`, "_blank");
   };
 
@@ -695,16 +696,17 @@ export function ConsultationBookingSection({
         <Card className="h-full">
           <CardContent className="p-6 text-center space-y-4">
             <div className="relative mb-2">
-              <div className="w-full max-w-[240px] aspect-square mx-auto rounded-2xl overflow-hidden border-4 border-accent/20 shadow-md">
-                <img
-                  src="/astrologer-om-shah.jpg"
-                  alt="Aacharya Om Shah"
-                  className="w-full h-full object-cover object-top"
+              <Avatar className="w-40 h-40 mx-auto border-4 border-accent/20 shadow-md overflow-hidden">
+                <AvatarImage
+                  src="/aacharya-om-shah.png"
+                  alt="Acharya Om Shah"
+                  className="object-cover object-[center_22%] scale-110"
                 />
-              </div>
+                <AvatarFallback>AOS</AvatarFallback>
+              </Avatar>
             </div>
             <div>
-              <h3 className="font-serif text-2xl font-bold uppercase">Aacharya Om Shah</h3>
+              <h3 className="font-serif text-2xl font-bold">Acharya Om Shah</h3>
               <p className="text-accent font-medium text-sm">Astrologer</p>
               <p className="text-muted-foreground text-xs italic">(Karmic Consultant)</p>
             </div>
@@ -748,14 +750,16 @@ export function ConsultationBookingSection({
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">
                       {quote.isPerSqFt && quote.areaSqFt
-                        ? `Base (${quote.areaSqFt.toLocaleString("en-IN")} sq.ft × ₹${quote.unitPriceInr})`
-                        : "Consultation Fee"}
+                        ? `Service (${quote.areaSqFt.toLocaleString("en-IN")} sq.ft)`
+                        : "Base Fee"}
                     </span>
                     <span className="font-medium">₹{quote.baseInr.toLocaleString("en-IN")}</span>
                   </div>
                   {quote.gstRatePercent > 0 && (
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">GST ({quote.gstRatePercent}%)</span>
+                      <span className="text-muted-foreground">
+                        GST ({quote.gstRatePercent}%{quote.isGstIncluded ? " incl." : ""})
+                      </span>
                       <span className="font-medium">₹{quote.gstInr.toLocaleString("en-IN")}</span>
                     </div>
                   )}
@@ -1030,11 +1034,10 @@ export function ConsultationBookingSection({
                                 setPaymentMessage(null);
                               }
                             }}
-                            className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
-                              isSelected
-                                ? "border-accent bg-accent/5"
-                                : "border-border hover:border-accent/40"
-                            }`}
+                            className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${isSelected
+                              ? "border-accent bg-accent/5"
+                              : "border-border hover:border-accent/40"
+                              }`}
                           >
                             <div className="flex justify-between items-center gap-2 mb-1">
                               <h4 className="font-bold">{service.name}</h4>
@@ -1062,7 +1065,7 @@ export function ConsultationBookingSection({
                         Property Area (sq. ft.) *
                       </Label>
                       <span className="text-xs text-muted-foreground">
-                        ₹{parsedPrice.unitPriceInr}/sq.ft + {parsedPrice.gstRatePercent}% GST
+                        ₹{parsedPrice.unitPriceInr}/sq.ft ({parsedPrice.isGstIncluded ? "incl. GST" : `+ ${parsedPrice.gstRatePercent}% GST`})
                       </span>
                     </div>
                     <Input
@@ -1149,41 +1152,37 @@ export function ConsultationBookingSection({
                               setSelectedTime(slot.label);
                               clearError("time");
                             }}
-                            className={`relative text-left p-3 rounded-xl border transition-all duration-200 flex items-center justify-between group ${
-                              isSelected
-                                ? "bg-accent/10 border-accent shadow-sm ring-2 ring-accent/30"
-                                : "bg-background/80 hover:bg-muted/50 border-border/70 hover:border-accent/40"
-                            }`}
+                            className={`relative text-left p-3 rounded-xl border transition-all duration-200 flex items-center justify-between group ${isSelected
+                              ? "bg-accent/10 border-accent shadow-sm ring-2 ring-accent/30"
+                              : "bg-background/80 hover:bg-muted/50 border-border/70 hover:border-accent/40"
+                              }`}
                           >
                             <div className="space-y-0.5">
                               <div className="flex items-center gap-1.5">
                                 <span
-                                  className={`text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full ${
-                                    isSelected
-                                      ? "bg-accent text-accent-foreground"
-                                      : "bg-muted text-muted-foreground"
-                                  }`}
+                                  className={`text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full ${isSelected
+                                    ? "bg-accent text-accent-foreground"
+                                    : "bg-muted text-muted-foreground"
+                                    }`}
                                 >
                                   {slot.period}
                                 </span>
                               </div>
                               <p
-                                className={`text-xs font-semibold ${
-                                  isSelected
-                                    ? "text-accent"
-                                    : "text-foreground group-hover:text-accent"
-                                } transition-colors`}
+                                className={`text-xs font-semibold ${isSelected
+                                  ? "text-accent"
+                                  : "text-foreground group-hover:text-accent"
+                                  } transition-colors`}
                               >
                                 {slot.label}
                               </p>
                             </div>
 
                             <div
-                              className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${
-                                isSelected
-                                  ? "bg-accent border-accent text-white"
-                                  : "border-muted-foreground/30 group-hover:border-accent/50"
-                              }`}
+                              className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${isSelected
+                                ? "bg-accent border-accent text-white"
+                                : "border-muted-foreground/30 group-hover:border-accent/50"
+                                }`}
                             >
                               {isSelected ? (
                                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1255,8 +1254,27 @@ export function ConsultationBookingSection({
                   </Alert>
                 )}
 
-                {/* PayPal Payment Panel */}
+                {/* Payment & Booking Actions */}
                 <div className="rounded-xl border bg-muted/20 p-5 space-y-4">
+                  <Button
+                    type="button"
+                    size="lg"
+                    className="w-full bg-green-600 hover:bg-green-700 text-white"
+                    onClick={() => openWhatsAppSupportOrReceipt("book")}
+                    data-testid="button-book-whatsapp"
+                  >
+                    <SiWhatsapp className="w-5 h-5 mr-2" />
+                    Book via WhatsApp
+                  </Button>
+
+                  <div className="relative flex py-1 items-center">
+                    <div className="flex-grow border-t border-border" />
+                    <span className="flex-shrink mx-3 text-xs uppercase tracking-wider text-muted-foreground">
+                      Or
+                    </span>
+                    <div className="flex-grow border-t border-border" />
+                  </div>
+
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <CreditCard className="w-5 h-5 text-accent" />
@@ -1345,25 +1363,6 @@ export function ConsultationBookingSection({
                       />
                     </div>
                   )}
-
-                  <div className="relative flex py-2 items-center">
-                    <div className="flex-grow border-t border-border" />
-                    <span className="flex-shrink mx-3 text-xs uppercase tracking-wider text-muted-foreground">
-                      Or
-                    </span>
-                    <div className="flex-grow border-t border-border" />
-                  </div>
-
-                  <Button
-                    type="button"
-                    size="lg"
-                    className="w-full bg-green-600 hover:bg-green-700 text-white"
-                    onClick={() => openWhatsAppSupportOrReceipt("book")}
-                    data-testid="button-book-whatsapp"
-                  >
-                    <SiWhatsapp className="w-5 h-5 mr-2" />
-                    Book via WhatsApp
-                  </Button>
                 </div>
               </div>
             )}

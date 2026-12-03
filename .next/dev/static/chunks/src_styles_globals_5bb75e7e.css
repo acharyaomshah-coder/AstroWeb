@@ -1206,6 +1206,11 @@ body {
   margin-right: .5rem;
 }
 
+.mx-3 {
+  margin-left: .75rem;
+  margin-right: .75rem;
+}
+
 .mx-3\.5 {
   margin-left: .875rem;
   margin-right: .875rem;
@@ -1224,11 +1229,6 @@ body {
 .my-1 {
   margin-top: .25rem;
   margin-bottom: .25rem;
-}
-
-.mx-3 {
-  margin-left: .75rem;
-  margin-right: .75rem;
 }
 
 .-ml-2 {
@@ -1477,10 +1477,6 @@ body {
   height: .875rem;
 }
 
-.h-32 {
-  height: 8rem;
-}
-
 .h-4 {
   height: 1rem;
 }
@@ -1559,6 +1555,14 @@ body {
 
 .h-svh {
   height: 100svh;
+}
+
+.h-32 {
+  height: 8rem;
+}
+
+.h-40 {
+  height: 10rem;
 }
 
 .max-h-\[--radix-context-menu-content-available-height\] {
@@ -1753,6 +1757,10 @@ body {
   width: 1px;
 }
 
+.w-40 {
+  width: 10rem;
+}
+
 .min-w-0 {
   min-width: 0;
 }
@@ -1809,6 +1817,10 @@ body {
   max-width: 180px;
 }
 
+.max-w-\[240px\] {
+  max-width: 240px;
+}
+
 .max-w-\[400px\] {
   max-width: 400px;
 }
@@ -1853,15 +1865,11 @@ body {
   flex: 1;
 }
 
-.flex-shrink-0 {
-  flex-shrink: 0;
-}
-
 .flex-shrink {
   flex-shrink: 1;
 }
 
-.shrink-0 {
+.flex-shrink-0, .shrink-0 {
   flex-shrink: 0;
 }
 
@@ -1961,6 +1969,12 @@ body {
 .scale-150 {
   --tw-scale-x: 1.5;
   --tw-scale-y: 1.5;
+  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+}
+
+.scale-110 {
+  --tw-scale-x: 1.1;
+  --tw-scale-y: 1.1;
   transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
 
@@ -2993,6 +3007,10 @@ body {
   --tw-gradient-to: #f97316 var(--tw-gradient-to-position);
 }
 
+.to-orange-600 {
+  --tw-gradient-to: #ea580c var(--tw-gradient-to-position);
+}
+
 .to-pink-50 {
   --tw-gradient-to: #fdf2f8 var(--tw-gradient-to-position);
 }
@@ -3031,10 +3049,6 @@ body {
 
 .to-yellow-500 {
   --tw-gradient-to: #eab308 var(--tw-gradient-to-position);
-}
-
-.to-orange-600 {
-  --tw-gradient-to: #ea580c var(--tw-gradient-to-position);
 }
 
 .bg-cover {
@@ -3079,6 +3093,11 @@ body {
 .object-top {
   -o-object-position: top;
   object-position: top;
+}
+
+.object-\[center_22\%\] {
+  -o-object-position: center 22%;
+  object-position: center 22%;
 }
 
 .p-0 {

@@ -114,10 +114,10 @@ function normalizeWhatsAppPhone(phone) {
 function buildConsultationFollowUpMessage(params) {
     return `Hi ${params.name},
 
-Aacharya Om Shah this side from Vedic Intuition. You have booked a ${params.consultationType} consultation on ${params.date} at ${params.time}. We are going to have our session at the scheduled time, and I will share the Google Meet link with you shortly.
+Acharya Om Shah this side from Vedic Intuition. You have booked a ${params.consultationType} consultation on ${params.date} at ${params.time}. We are going to have our session at the scheduled time, and I will share the Google Meet link with you shortly.
 
 Warm regards,
-Aacharya Om Shah
+Acharya Om Shah
 Vedic Intuition`;
 }
 function getAdminWhatsAppUrl(params) {

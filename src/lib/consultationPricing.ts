@@ -2,12 +2,14 @@ export interface ParsedConsultationPrice {
   isPerSqFt: boolean;
   unitPriceInr: number;
   gstRatePercent: number;
+  isGstIncluded: boolean;
 }
 
 export interface ConsultationQuote {
   isValid: boolean;
   error?: string;
   isPerSqFt: boolean;
+  isGstIncluded: boolean;
   unitPriceInr: number;
   areaSqFt?: number;
   baseInr: number;
@@ -29,7 +31,7 @@ export function parseConsultationPrice(priceText: string): ParsedConsultationPri
   }
 
   const normalized = priceText.trim();
-  const isPerSqFt = /\b(?:sq\.?\s*ft|sqft)\b|\/\s*sq/i.test(normalized);
+  const isPerSqFt = /\b(?:sq\.?\s*ft|sqft|square\s*f(?:ee|oo)?t)\b|\/\s*sq/i.test(normalized);
 
   // Extract first numeric price value (supports commas like 20,000 or decimals like 3000.50)
   const amountMatch = normalized.match(/(\d[\d,]*(?:\.\d+)?)/);
@@ -41,6 +43,8 @@ export function parseConsultationPrice(priceText: string): ParsedConsultationPri
   if (!Number.isFinite(unitPriceInr) || unitPriceInr <= 0) {
     return null;
   }
+
+  const isGstIncluded = /\b(?:including|inclusive|incl\.?)\s*(?:of\s*)?gst\b/i.test(normalized);
 
   let gstRatePercent = 0;
   if (/gst/i.test(normalized)) {
@@ -55,6 +59,7 @@ export function parseConsultationPrice(priceText: string): ParsedConsultationPri
     isPerSqFt,
     unitPriceInr,
     gstRatePercent,
+    isGstIncluded,
   };
 }
 
@@ -71,6 +76,7 @@ export function calculateConsultationQuote(params: {
       isValid: false,
       error: "Unable to determine consultation price. Please contact support.",
       isPerSqFt: false,
+      isGstIncluded: false,
       unitPriceInr: 0,
       baseInr: 0,
       gstRatePercent: 0,
@@ -83,7 +89,7 @@ export function calculateConsultationQuote(params: {
   }
 
   let validatedArea: number | undefined;
-  let baseInr = parsed.unitPriceInr;
+  let listedAmountInr = parsed.unitPriceInr;
 
   if (parsed.isPerSqFt) {
     const numericArea = typeof areaSqFt === "number" ? areaSqFt : Number(areaSqFt);
@@ -92,6 +98,7 @@ export function calculateConsultationQuote(params: {
         isValid: false,
         error: "Please enter a valid property area in sq. ft. (minimum 1 sq. ft.).",
         isPerSqFt: true,
+        isGstIncluded: parsed.isGstIncluded,
         unitPriceInr: parsed.unitPriceInr,
         baseInr: 0,
         gstRatePercent: parsed.gstRatePercent,
@@ -107,6 +114,7 @@ export function calculateConsultationQuote(params: {
         isValid: false,
         error: "Property area cannot exceed 1,000,000 sq. ft. For larger sites, please contact us directly.",
         isPerSqFt: true,
+        isGstIncluded: parsed.isGstIncluded,
         unitPriceInr: parsed.unitPriceInr,
         baseInr: 0,
         gstRatePercent: parsed.gstRatePercent,
@@ -118,19 +126,36 @@ export function calculateConsultationQuote(params: {
       };
     }
     validatedArea = Math.round(numericArea);
-    baseInr = roundCurrency(parsed.unitPriceInr * validatedArea);
+    listedAmountInr = roundCurrency(parsed.unitPriceInr * validatedArea);
   } else {
-    baseInr = roundCurrency(parsed.unitPriceInr);
+    listedAmountInr = roundCurrency(parsed.unitPriceInr);
   }
 
-  const gstInr = roundCurrency(baseInr * (parsed.gstRatePercent / 100));
-  const totalInr = roundCurrency(baseInr + gstInr);
+  let baseInr: number;
+  let gstInr: number;
+  let totalInr: number;
+
+  if (parsed.isGstIncluded) {
+    totalInr = listedAmountInr;
+    if (parsed.gstRatePercent > 0) {
+      baseInr = roundCurrency(totalInr / (1 + parsed.gstRatePercent / 100));
+      gstInr = roundCurrency(totalInr - baseInr);
+    } else {
+      baseInr = totalInr;
+      gstInr = 0;
+    }
+  } else {
+    baseInr = listedAmountInr;
+    gstInr = roundCurrency(baseInr * (parsed.gstRatePercent / 100));
+    totalInr = roundCurrency(baseInr + gstInr);
+  }
 
   if (!Number.isFinite(inrToUsdRate) || inrToUsdRate <= 0) {
     return {
       isValid: false,
       error: "Invalid exchange rate configuration.",
       isPerSqFt: parsed.isPerSqFt,
+      isGstIncluded: parsed.isGstIncluded,
       unitPriceInr: parsed.unitPriceInr,
       areaSqFt: validatedArea,
       baseInr,
@@ -148,6 +173,7 @@ export function calculateConsultationQuote(params: {
   return {
     isValid: true,
     isPerSqFt: parsed.isPerSqFt,
+    isGstIncluded: parsed.isGstIncluded,
     unitPriceInr: parsed.unitPriceInr,
     areaSqFt: validatedArea,
     baseInr,

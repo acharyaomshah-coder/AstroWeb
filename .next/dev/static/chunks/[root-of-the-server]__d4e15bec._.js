@@ -1354,7 +1354,7 @@ function FAQSection() {
         },
         {
             question: "How do I enroll in a course or book a consultation?",
-            answer: "You can explore available courses under the Courses tab and submit an enrollment enquiry, or click 'Book Consultation' to schedule a personalized one-on-one session with Aacharya Om Shah."
+            answer: "You can explore available courses under the Courses tab and submit an enrollment enquiry, or click 'Book Consultation' to schedule a personalized one-on-one session with Acharya Om Shah."
         },
         {
             question: "Do you offer astrology consultations?",
@@ -2373,7 +2373,7 @@ function parseConsultationPrice(priceText) {
         return null;
     }
     const normalized = priceText.trim();
-    const isPerSqFt = /\b(?:sq\.?\s*ft|sqft)\b|\/\s*sq/i.test(normalized);
+    const isPerSqFt = /\b(?:sq\.?\s*ft|sqft|square\s*f(?:ee|oo)?t)\b|\/\s*sq/i.test(normalized);
     // Extract first numeric price value (supports commas like 20,000 or decimals like 3000.50)
     const amountMatch = normalized.match(/(\d[\d,]*(?:\.\d+)?)/);
     if (!amountMatch) {
@@ -2383,6 +2383,7 @@ function parseConsultationPrice(priceText) {
     if (!Number.isFinite(unitPriceInr) || unitPriceInr <= 0) {
         return null;
     }
+    const isGstIncluded = /\b(?:including|inclusive|incl\.?)\s*(?:of\s*)?gst\b/i.test(normalized);
     let gstRatePercent = 0;
     if (/gst/i.test(normalized)) {
         const gstMatch = normalized.match(/(\d+(?:\.\d+)?)\s*%\s*gst/i) || normalized.match(/(\d+(?:\.\d+)?)\s*%/i);
@@ -2394,7 +2395,8 @@ function parseConsultationPrice(priceText) {
     return {
         isPerSqFt,
         unitPriceInr,
-        gstRatePercent
+        gstRatePercent,
+        isGstIncluded
     };
 }
 function calculateConsultationQuote(params) {
@@ -2405,6 +2407,7 @@ function calculateConsultationQuote(params) {
             isValid: false,
             error: "Unable to determine consultation price. Please contact support.",
             isPerSqFt: false,
+            isGstIncluded: false,
             unitPriceInr: 0,
             baseInr: 0,
             gstRatePercent: 0,
@@ -2416,7 +2419,7 @@ function calculateConsultationQuote(params) {
         };
     }
     let validatedArea;
-    let baseInr = parsed.unitPriceInr;
+    let listedAmountInr = parsed.unitPriceInr;
     if (parsed.isPerSqFt) {
         const numericArea = typeof areaSqFt === "number" ? areaSqFt : Number(areaSqFt);
         if (!Number.isFinite(numericArea) || numericArea < 1) {
@@ -2424,6 +2427,7 @@ function calculateConsultationQuote(params) {
                 isValid: false,
                 error: "Please enter a valid property area in sq. ft. (minimum 1 sq. ft.).",
                 isPerSqFt: true,
+                isGstIncluded: parsed.isGstIncluded,
                 unitPriceInr: parsed.unitPriceInr,
                 baseInr: 0,
                 gstRatePercent: parsed.gstRatePercent,
@@ -2439,6 +2443,7 @@ function calculateConsultationQuote(params) {
                 isValid: false,
                 error: "Property area cannot exceed 1,000,000 sq. ft. For larger sites, please contact us directly.",
                 isPerSqFt: true,
+                isGstIncluded: parsed.isGstIncluded,
                 unitPriceInr: parsed.unitPriceInr,
                 baseInr: 0,
                 gstRatePercent: parsed.gstRatePercent,
@@ -2450,17 +2455,33 @@ function calculateConsultationQuote(params) {
             };
         }
         validatedArea = Math.round(numericArea);
-        baseInr = roundCurrency(parsed.unitPriceInr * validatedArea);
+        listedAmountInr = roundCurrency(parsed.unitPriceInr * validatedArea);
     } else {
-        baseInr = roundCurrency(parsed.unitPriceInr);
+        listedAmountInr = roundCurrency(parsed.unitPriceInr);
     }
-    const gstInr = roundCurrency(baseInr * (parsed.gstRatePercent / 100));
-    const totalInr = roundCurrency(baseInr + gstInr);
+    let baseInr;
+    let gstInr;
+    let totalInr;
+    if (parsed.isGstIncluded) {
+        totalInr = listedAmountInr;
+        if (parsed.gstRatePercent > 0) {
+            baseInr = roundCurrency(totalInr / (1 + parsed.gstRatePercent / 100));
+            gstInr = roundCurrency(totalInr - baseInr);
+        } else {
+            baseInr = totalInr;
+            gstInr = 0;
+        }
+    } else {
+        baseInr = listedAmountInr;
+        gstInr = roundCurrency(baseInr * (parsed.gstRatePercent / 100));
+        totalInr = roundCurrency(baseInr + gstInr);
+    }
     if (!Number.isFinite(inrToUsdRate) || inrToUsdRate <= 0) {
         return {
             isValid: false,
             error: "Invalid exchange rate configuration.",
             isPerSqFt: parsed.isPerSqFt,
+            isGstIncluded: parsed.isGstIncluded,
             unitPriceInr: parsed.unitPriceInr,
             areaSqFt: validatedArea,
             baseInr,
@@ -2476,6 +2497,7 @@ function calculateConsultationQuote(params) {
     return {
         isValid: true,
         isPerSqFt: parsed.isPerSqFt,
+        isGstIncluded: parsed.isGstIncluded,
         unitPriceInr: parsed.unitPriceInr,
         areaSqFt: validatedArea,
         baseInr,
@@ -3202,22 +3224,22 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
             }
             const areaLine = parsedPrice?.isPerSqFt && propertyAreaInput ? `%0A*Property Area:* ${propertyAreaInput} sq. ft.` : "";
             const feeLine = quote?.isValid ? `%0A*Consultation Fee:* ₹${quote.totalInr.toLocaleString("en-IN")} (incl. GST)` : `%0A*Consultation Fee:* ${selectedService.price}`;
-            const text = `Hello Aacharya Om Shah,%0A%0AI would like to book a *${selectedService.name}* consultation.${areaLine}${feeLine}%0A%0A*Name:* ${name.trim()}%0A*Email:* ${email.trim()}%0A*Phone:* ${phone.trim()}%0A*Birth Details:* ${birthDetails.trim()}%0A*Birth Place:* ${birthPlace.trim()}%0A*Preferred Date:* ${formatLocalDateYYYYMMDD(bookingDate)}%0A*Preferred Time:* ${selectedTime}%0A%0A*Additional Message:* ${message.trim() || "N/A"}`;
+            const text = `Hello Acharya Om Shah,%0A%0AI would like to book a *${selectedService.name}* consultation.${areaLine}${feeLine}%0A%0A*Name:* ${name.trim()}%0A*Email:* ${email.trim()}%0A*Phone:* ${phone.trim()}%0A*Birth Details:* ${birthDetails.trim()}%0A*Birth Place:* ${birthPlace.trim()}%0A*Preferred Date:* ${formatLocalDateYYYYMMDD(bookingDate)}%0A*Preferred Time:* ${selectedTime}%0A%0A*Additional Message:* ${message.trim() || "N/A"}`;
             window.open(`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${text}`, "_blank");
             toast({
                 title: "Opening WhatsApp",
-                description: "Send the message to Aacharya Om Shah to complete your booking."
+                description: "Send the message to Acharya Om Shah to complete your booking."
             });
             return;
         }
         if (mode === "receipt" && receipt) {
             const areaLine = receipt.areaSqFt ? `%0A*Property Area:* ${receipt.areaSqFt} sq. ft.` : "";
-            const text = `Hello Aacharya Om Shah,%0A%0AI have completed my consultation payment via PayPal.%0A%0A*Booking ID:* ${receipt.appointmentId}%0A*Service:* ${receipt.serviceName}${areaLine}%0A*Paid Amount:* ₹${receipt.totalInr.toLocaleString("en-IN")} ($${receipt.amountUsd.toFixed(2)} USD)%0A*PayPal Order ID:* ${receipt.orderId}%0A*PayPal Capture ID:* ${receipt.captureId || "Pending"}%0A*Name:* ${receipt.name}%0A*Email:* ${receipt.email}%0A*Phone:* ${receipt.phone}%0A*Birth Details:* ${receipt.birthDetails}%0A*Birth Place:* ${receipt.birthPlace}%0A*Preferred Date:* ${receipt.date}%0A*Preferred Time:* ${receipt.time}%0A*Message:* ${receipt.message || "N/A"}`;
+            const text = `Hello Acharya Om Shah,%0A%0AI have completed my consultation payment via PayPal.%0A%0A*Booking ID:* ${receipt.appointmentId}%0A*Service:* ${receipt.serviceName}${areaLine}%0A*Paid Amount:* ₹${receipt.totalInr.toLocaleString("en-IN")} ($${receipt.amountUsd.toFixed(2)} USD)%0A*PayPal Order ID:* ${receipt.orderId}%0A*PayPal Capture ID:* ${receipt.captureId || "Pending"}%0A*Name:* ${receipt.name}%0A*Email:* ${receipt.email}%0A*Phone:* ${receipt.phone}%0A*Birth Details:* ${receipt.birthDetails}%0A*Birth Place:* ${receipt.birthPlace}%0A*Preferred Date:* ${receipt.date}%0A*Preferred Time:* ${receipt.time}%0A*Message:* ${receipt.message || "N/A"}`;
             window.open(`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${text}`, "_blank");
             return;
         }
         const serviceText = selectedService?.name || "Consultation";
-        const text = `Hello Aacharya Om Shah,%0A%0AI need assistance completing payment for *${serviceText}*.%0A*Name:* ${name || "N/A"}%0A*Email:* ${email || "N/A"}%0A*Phone:* ${phone || "N/A"}%0A*Booking Ref:* ${appointmentId || "Not created yet"}%0A*Issue:* ${paymentMessage || "PayPal checkout assistance"}`;
+        const text = `Hello Acharya Om Shah,%0A%0AI need assistance completing payment for *${serviceText}*.%0A*Name:* ${name || "N/A"}%0A*Email:* ${email || "N/A"}%0A*Phone:* ${phone || "N/A"}%0A*Booking Ref:* ${appointmentId || "Not created yet"}%0A*Issue:* ${paymentMessage || "PayPal checkout assistance"}`;
         window.open(`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${text}`, "_blank");
     };
     const resetForNewBooking = ()=>{
@@ -3252,11 +3274,12 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 className: "relative mb-2",
                                 children: /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$avatar$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Avatar"], {
-                                    className: "w-32 h-32 mx-auto border-4 border-accent/20",
+                                    className: "w-40 h-40 mx-auto border-4 border-accent/20 shadow-md overflow-hidden",
                                     children: [
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$avatar$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["AvatarImage"], {
-                                            src: "/WhatsApp Image 2026-01-03 at 17.07.18.jpeg",
-                                            className: "object-cover"
+                                            src: "/aacharya-om-shah.png",
+                                            alt: "Acharya Om Shah",
+                                            className: "object-cover object-[center_22%] scale-110"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
                                             lineNumber: 700,
@@ -3266,7 +3289,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             children: "AOS"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 701,
+                                            lineNumber: 705,
                                             columnNumber: 17
                                         }, this)
                                     ]
@@ -3283,11 +3306,11 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                 children: [
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
-                                        className: "font-serif text-2xl font-bold uppercase",
-                                        children: "Aacharya Om Shah"
+                                        className: "font-serif text-2xl font-bold",
+                                        children: "Acharya Om Shah"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                        lineNumber: 705,
+                                        lineNumber: 709,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3295,7 +3318,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                         children: "Astrologer"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                        lineNumber: 706,
+                                        lineNumber: 710,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3303,13 +3326,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                         children: "(Karmic Consultant)"
                                     }, void 0, false, {
                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                        lineNumber: 707,
+                                        lineNumber: 711,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                lineNumber: 704,
+                                lineNumber: 708,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3324,7 +3347,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                 children: "Acharya"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 712,
+                                                lineNumber: 716,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3332,13 +3355,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                 children: "Jyotish, BVB-Delhi (Gold Medal)"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 715,
+                                                lineNumber: 719,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                        lineNumber: 711,
+                                        lineNumber: 715,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3350,7 +3373,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                 children: "Diploma"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 718,
+                                                lineNumber: 722,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3358,13 +3381,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                 children: "Medical Astrology, Vaastu Shastra & Palmistry"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 721,
+                                                lineNumber: 725,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                        lineNumber: 717,
+                                        lineNumber: 721,
                                         columnNumber: 15
                                     }, this),
                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3376,7 +3399,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                 children: "Academic"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 724,
+                                                lineNumber: 728,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3385,38 +3408,38 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     "PhD (Astrology) Research Scholar ",
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("br", {}, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 728,
+                                                        lineNumber: 732,
                                                         columnNumber: 52
                                                     }, this),
                                                     "M.A.(Astrology) ",
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("br", {}, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 729,
+                                                        lineNumber: 733,
                                                         columnNumber: 35
                                                     }, this),
                                                     "Pre-PhD (Molecular Medicine) ",
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("br", {}, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 730,
+                                                        lineNumber: 734,
                                                         columnNumber: 48
                                                     }, this),
                                                     "M.Sc.(Medical Microbiology)"
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 727,
+                                                lineNumber: 731,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                        lineNumber: 723,
+                                        lineNumber: 727,
                                         columnNumber: 15
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                lineNumber: 710,
+                                lineNumber: 714,
                                 columnNumber: 13
                             }, this),
                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3430,7 +3453,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                 children: "Consultation Fee"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 738,
+                                                lineNumber: 742,
                                                 columnNumber: 17
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3438,13 +3461,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                 children: selectedService ? selectedService.price : "Select Service"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 739,
+                                                lineNumber: 743,
                                                 columnNumber: 17
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                        lineNumber: 737,
+                                        lineNumber: 741,
                                         columnNumber: 15
                                     }, this),
                                     selectedService && quote?.isValid && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3455,10 +3478,10 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                 children: [
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         className: "text-muted-foreground",
-                                                        children: quote.isPerSqFt && quote.areaSqFt ? `Base (${quote.areaSqFt.toLocaleString("en-IN")} sq.ft × ₹${quote.unitPriceInr})` : "Consultation Fee"
+                                                        children: quote.isPerSqFt && quote.areaSqFt ? `Service (${quote.areaSqFt.toLocaleString("en-IN")} sq.ft)` : "Base Fee"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 747,
+                                                        lineNumber: 751,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3469,13 +3492,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 752,
+                                                        lineNumber: 756,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 746,
+                                                lineNumber: 750,
                                                 columnNumber: 19
                                             }, this),
                                             quote.gstRatePercent > 0 && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3486,11 +3509,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: [
                                                             "GST (",
                                                             quote.gstRatePercent,
-                                                            "%)"
+                                                            "%",
+                                                            quote.isGstIncluded ? " incl." : "",
+                                                            ")"
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 756,
+                                                        lineNumber: 760,
                                                         columnNumber: 23
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3501,13 +3526,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 757,
+                                                        lineNumber: 763,
                                                         columnNumber: 23
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 755,
+                                                lineNumber: 759,
                                                 columnNumber: 21
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3517,7 +3542,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: "Total (INR)"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 761,
+                                                        lineNumber: 767,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3527,13 +3552,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 762,
+                                                        lineNumber: 768,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 760,
+                                                lineNumber: 766,
                                                 columnNumber: 19
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3543,7 +3568,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: "PayPal Checkout"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 765,
+                                                        lineNumber: 771,
                                                         columnNumber: 21
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -3554,13 +3579,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 766,
+                                                        lineNumber: 772,
                                                         columnNumber: 21
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 764,
+                                                lineNumber: 770,
                                                 columnNumber: 19
                                             }, this),
                                             paypalConfig?.fx && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3574,19 +3599,19 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 769,
+                                                lineNumber: 775,
                                                 columnNumber: 21
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                        lineNumber: 745,
+                                        lineNumber: 749,
                                         columnNumber: 17
                                     }, this)
                                 ]
                             }, void 0, true, {
                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                lineNumber: 736,
+                                lineNumber: 740,
                                 columnNumber: 13
                             }, this)
                         ]
@@ -3623,12 +3648,12 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                 className: "w-9 h-9"
                                             }, void 0, false, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 788,
+                                                lineNumber: 794,
                                                 columnNumber: 21
                                             }, this)
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 787,
+                                            lineNumber: 793,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("h3", {
@@ -3636,7 +3661,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             children: "Consultation Confirmed"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 790,
+                                            lineNumber: 796,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3648,20 +3673,20 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: receipt.name
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 794,
+                                                    lineNumber: 800,
                                                     columnNumber: 32
                                                 }, this),
                                                 ". Your payment has been verified and your booking is saved."
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 793,
+                                            lineNumber: 799,
                                             columnNumber: 19
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 786,
+                                    lineNumber: 792,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3676,7 +3701,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: "Booking Reference"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 801,
+                                                        lineNumber: 807,
                                                         columnNumber: 23
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3684,13 +3709,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: receipt.appointmentId
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 802,
+                                                        lineNumber: 808,
                                                         columnNumber: 23
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 800,
+                                                lineNumber: 806,
                                                 columnNumber: 21
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3700,7 +3725,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: "Service"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 805,
+                                                        lineNumber: 811,
                                                         columnNumber: 23
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3708,13 +3733,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: receipt.serviceName
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 806,
+                                                        lineNumber: 812,
                                                         columnNumber: 23
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 804,
+                                                lineNumber: 810,
                                                 columnNumber: 21
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3724,7 +3749,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: "Date & Time"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 809,
+                                                        lineNumber: 815,
                                                         columnNumber: 23
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3736,13 +3761,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 810,
+                                                        lineNumber: 816,
                                                         columnNumber: 23
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 808,
+                                                lineNumber: 814,
                                                 columnNumber: 21
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3752,7 +3777,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: "Amount Paid"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 813,
+                                                        lineNumber: 819,
                                                         columnNumber: 23
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3771,19 +3796,19 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                 ]
                                                             }, void 0, true, {
                                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                lineNumber: 816,
+                                                                lineNumber: 822,
                                                                 columnNumber: 25
                                                             }, this)
                                                         ]
                                                     }, void 0, true, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 814,
+                                                        lineNumber: 820,
                                                         columnNumber: 23
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 812,
+                                                lineNumber: 818,
                                                 columnNumber: 21
                                             }, this),
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3793,7 +3818,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: "PayPal Order ID"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 822,
+                                                        lineNumber: 828,
                                                         columnNumber: 23
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3801,13 +3826,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: receipt.orderId
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 823,
+                                                        lineNumber: 829,
                                                         columnNumber: 23
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 821,
+                                                lineNumber: 827,
                                                 columnNumber: 21
                                             }, this),
                                             receipt.captureId && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3817,7 +3842,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: "PayPal Capture ID"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 827,
+                                                        lineNumber: 833,
                                                         columnNumber: 25
                                                     }, this),
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3825,24 +3850,24 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         children: receipt.captureId
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 828,
+                                                        lineNumber: 834,
                                                         columnNumber: 25
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                lineNumber: 826,
+                                                lineNumber: 832,
                                                 columnNumber: 23
                                             }, this)
                                         ]
                                     }, void 0, true, {
                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                        lineNumber: 799,
+                                        lineNumber: 805,
                                         columnNumber: 19
                                     }, this)
                                 }, void 0, false, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 798,
+                                    lineNumber: 804,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3858,14 +3883,14 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     className: "w-4 h-4 mr-2"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 841,
+                                                    lineNumber: 847,
                                                     columnNumber: 21
                                                 }, this),
                                                 "Send Receipt on WhatsApp"
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 835,
+                                            lineNumber: 841,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -3877,19 +3902,19 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             children: "Book Another Consultation"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 844,
+                                            lineNumber: 850,
                                             columnNumber: 19
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 834,
+                                    lineNumber: 840,
                                     columnNumber: 17
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                            lineNumber: 785,
+                            lineNumber: 791,
                             columnNumber: 15
                         }, this) : paymentState === "pending_verification" && receipt ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                             className: "space-y-6 py-4",
@@ -3901,14 +3926,14 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             className: "h-5 w-5 text-amber-600"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 858,
+                                            lineNumber: 864,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["AlertTitle"], {
                                             children: "Payment Pending Verification"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 859,
+                                            lineNumber: 865,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["AlertDescription"], {
@@ -3918,7 +3943,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: paymentMessage
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 861,
+                                                    lineNumber: 867,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -3931,19 +3956,19 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 862,
+                                                    lineNumber: 868,
                                                     columnNumber: 21
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 860,
+                                            lineNumber: 866,
                                             columnNumber: 19
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 857,
+                                    lineNumber: 863,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -3958,14 +3983,14 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     className: "w-4 h-4 mr-2"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 873,
+                                                    lineNumber: 879,
                                                     columnNumber: 21
                                                 }, this),
                                                 "Notify via WhatsApp"
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 868,
+                                            lineNumber: 874,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -3976,19 +4001,19 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             children: "Start New Booking"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 876,
+                                            lineNumber: 882,
                                             columnNumber: 19
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 867,
+                                    lineNumber: 873,
                                     columnNumber: 17
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                            lineNumber: 856,
+                            lineNumber: 862,
                             columnNumber: 15
                         }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                             className: "space-y-6 relative",
@@ -4000,7 +4025,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             className: "h-10 w-10 animate-spin text-accent mb-3"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 885,
+                                            lineNumber: 891,
                                             columnNumber: 21
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4008,7 +4033,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             children: paymentState === "capturing" ? "Confirming Payment with PayPal..." : "Preparing Secure PayPal Checkout..."
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 886,
+                                            lineNumber: 892,
                                             columnNumber: 21
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4016,13 +4041,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             children: "Please do not refresh or close this tab."
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 891,
+                                            lineNumber: 897,
                                             columnNumber: 21
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 884,
+                                    lineNumber: 890,
                                     columnNumber: 19
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4036,7 +4061,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: "Full Name *"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 900,
+                                                    lineNumber: 906,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -4050,7 +4075,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     className: fieldErrors.name ? "border-destructive" : ""
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 901,
+                                                    lineNumber: 907,
                                                     columnNumber: 21
                                                 }, this),
                                                 fieldErrors.name && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4058,13 +4083,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: fieldErrors.name
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 912,
+                                                    lineNumber: 918,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 899,
+                                            lineNumber: 905,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4075,7 +4100,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: "Email Address *"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 917,
+                                                    lineNumber: 923,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -4090,7 +4115,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     className: fieldErrors.email ? "border-destructive" : ""
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 918,
+                                                    lineNumber: 924,
                                                     columnNumber: 21
                                                 }, this),
                                                 fieldErrors.email && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4098,13 +4123,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: fieldErrors.email
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 930,
+                                                    lineNumber: 936,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 916,
+                                            lineNumber: 922,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4115,7 +4140,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: "Phone / WhatsApp Number *"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 935,
+                                                    lineNumber: 941,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -4130,7 +4155,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     className: fieldErrors.phone ? "border-destructive" : ""
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 936,
+                                                    lineNumber: 942,
                                                     columnNumber: 21
                                                 }, this),
                                                 fieldErrors.phone && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4138,13 +4163,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: fieldErrors.phone
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 948,
+                                                    lineNumber: 954,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 934,
+                                            lineNumber: 940,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4155,7 +4180,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: "Date & Time of Birth *"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 953,
+                                                    lineNumber: 959,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -4169,7 +4194,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     className: fieldErrors.birthDetails ? "border-destructive" : ""
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 954,
+                                                    lineNumber: 960,
                                                     columnNumber: 21
                                                 }, this),
                                                 fieldErrors.birthDetails && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4177,13 +4202,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: fieldErrors.birthDetails
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 965,
+                                                    lineNumber: 971,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 952,
+                                            lineNumber: 958,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4194,7 +4219,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: "Place of Birth *"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 970,
+                                                    lineNumber: 976,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -4208,7 +4233,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     className: fieldErrors.birthPlace ? "border-destructive" : ""
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 971,
+                                                    lineNumber: 977,
                                                     columnNumber: 21
                                                 }, this),
                                                 fieldErrors.birthPlace && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4216,19 +4241,19 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: fieldErrors.birthPlace
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 982,
+                                                    lineNumber: 988,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 969,
+                                            lineNumber: 975,
                                             columnNumber: 19
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 898,
+                                    lineNumber: 904,
                                     columnNumber: 17
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4241,7 +4266,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: lockedServiceId ? "Selected Service *" : "Select Service *"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 990,
+                                                    lineNumber: 996,
                                                     columnNumber: 21
                                                 }, this),
                                                 lockedServiceId && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -4252,13 +4277,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: "Change Service"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 992,
+                                                    lineNumber: 998,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 989,
+                                            lineNumber: 995,
                                             columnNumber: 19
                                         }, this),
                                         isLoadingServices ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4271,12 +4296,12 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     className: "h-20 rounded-lg bg-muted animate-pulse"
                                                 }, i, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1006,
+                                                    lineNumber: 1012,
                                                     columnNumber: 25
                                                 }, this))
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1004,
+                                            lineNumber: 1010,
                                             columnNumber: 21
                                         }, this) : visibleServices.length === 0 ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Alert"], {
                                             children: [
@@ -4284,20 +4309,20 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     className: "h-4 w-4"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1011,
+                                                    lineNumber: 1017,
                                                     columnNumber: 23
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["AlertDescription"], {
                                                     children: "No consultation services are currently listed. Please try again later."
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1012,
+                                                    lineNumber: 1018,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1010,
+                                            lineNumber: 1016,
                                             columnNumber: 21
                                         }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                             className: "grid grid-cols-1 gap-3",
@@ -4322,7 +4347,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                     children: service.name
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                    lineNumber: 1038,
+                                                                    lineNumber: 1043,
                                                                     columnNumber: 31
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -4330,13 +4355,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                     children: service.price
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                    lineNumber: 1039,
+                                                                    lineNumber: 1044,
                                                                     columnNumber: 31
                                                                 }, this)
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1037,
+                                                            lineNumber: 1042,
                                                             columnNumber: 29
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4344,19 +4369,19 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                             children: service.description
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1043,
+                                                            lineNumber: 1048,
                                                             columnNumber: 29
                                                         }, this)
                                                     ]
                                                 }, service.id, true, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1021,
+                                                    lineNumber: 1027,
                                                     columnNumber: 27
                                                 }, this);
                                             })
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1017,
+                                            lineNumber: 1023,
                                             columnNumber: 21
                                         }, this),
                                         fieldErrors.service && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4364,13 +4389,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             children: fieldErrors.service
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1050,
+                                            lineNumber: 1055,
                                             columnNumber: 21
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 988,
+                                    lineNumber: 994,
                                     columnNumber: 17
                                 }, this),
                                 selectedService && parsedPrice?.isPerSqFt && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4387,14 +4412,14 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                             className: "w-4 h-4 text-accent"
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1059,
+                                                            lineNumber: 1064,
                                                             columnNumber: 25
                                                         }, this),
                                                         "Property Area (sq. ft.) *"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1058,
+                                                    lineNumber: 1063,
                                                     columnNumber: 23
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -4402,19 +4427,19 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: [
                                                         "₹",
                                                         parsedPrice.unitPriceInr,
-                                                        "/sq.ft + ",
-                                                        parsedPrice.gstRatePercent,
-                                                        "% GST"
+                                                        "/sq.ft (",
+                                                        parsedPrice.isGstIncluded ? "incl. GST" : `+ ${parsedPrice.gstRatePercent}% GST`,
+                                                        ")"
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1062,
+                                                    lineNumber: 1067,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1057,
+                                            lineNumber: 1062,
                                             columnNumber: 21
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$input$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Input"], {
@@ -4432,7 +4457,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             className: fieldErrors.propertyArea ? "border-destructive bg-background" : "bg-background"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1066,
+                                            lineNumber: 1071,
                                             columnNumber: 21
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4443,7 +4468,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: "Quick select:"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1081,
+                                                    lineNumber: 1086,
                                                     columnNumber: 23
                                                 }, this),
                                                 VAASTU_AREA_PRESETS.map((preset)=>/*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -4461,13 +4486,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         ]
                                                     }, preset, true, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 1083,
+                                                        lineNumber: 1088,
                                                         columnNumber: 25
                                                     }, this))
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1080,
+                                            lineNumber: 1085,
                                             columnNumber: 21
                                         }, this),
                                         fieldErrors.propertyArea && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4475,7 +4500,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             children: fieldErrors.propertyArea
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1099,
+                                            lineNumber: 1104,
                                             columnNumber: 23
                                         }, this),
                                         quote && !quote.isValid && quote.error && !fieldErrors.propertyArea && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4483,13 +4508,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             children: quote.error
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1102,
+                                            lineNumber: 1107,
                                             columnNumber: 23
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 1056,
+                                    lineNumber: 1061,
                                     columnNumber: 19
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4502,7 +4527,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: "Select Date *"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1110,
+                                                    lineNumber: 1115,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4521,12 +4546,12 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                         }
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                        lineNumber: 1112,
+                                                        lineNumber: 1117,
                                                         columnNumber: 23
                                                     }, this)
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1111,
+                                                    lineNumber: 1116,
                                                     columnNumber: 21
                                                 }, this),
                                                 fieldErrors.date && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4534,13 +4559,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: fieldErrors.date
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1127,
+                                                    lineNumber: 1132,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1109,
+                                            lineNumber: 1114,
                                             columnNumber: 19
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4554,7 +4579,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                             children: "Select Time Slot *"
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1133,
+                                                            lineNumber: 1138,
                                                             columnNumber: 23
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
@@ -4564,20 +4589,20 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                     className: "w-3.5 h-3.5 text-accent"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                    lineNumber: 1135,
+                                                                    lineNumber: 1140,
                                                                     columnNumber: 25
                                                                 }, this),
                                                                 " 60 mins / slot"
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1134,
+                                                            lineNumber: 1139,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1132,
+                                                    lineNumber: 1137,
                                                     columnNumber: 21
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4602,12 +4627,12 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                                 children: slot.period
                                                                             }, void 0, false, {
                                                                                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                                lineNumber: 1158,
+                                                                                lineNumber: 1162,
                                                                                 columnNumber: 33
                                                                             }, this)
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                            lineNumber: 1157,
+                                                                            lineNumber: 1161,
                                                                             columnNumber: 31
                                                                         }, this),
                                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4615,13 +4640,13 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                             children: slot.label
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                            lineNumber: 1168,
+                                                                            lineNumber: 1171,
                                                                             columnNumber: 31
                                                                         }, this)
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                    lineNumber: 1156,
+                                                                    lineNumber: 1160,
                                                                     columnNumber: 29
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4630,30 +4655,30 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                         className: "w-3.5 h-3.5"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                        lineNumber: 1187,
+                                                                        lineNumber: 1188,
                                                                         columnNumber: 33
                                                                     }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                                         className: "w-1.5 h-1.5 rounded-full bg-transparent group-hover:bg-accent/40"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                        lineNumber: 1189,
+                                                                        lineNumber: 1190,
                                                                         columnNumber: 33
                                                                     }, this)
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                    lineNumber: 1179,
+                                                                    lineNumber: 1181,
                                                                     columnNumber: 29
                                                                 }, this)
                                                             ]
                                                         }, slot.label, true, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1143,
+                                                            lineNumber: 1148,
                                                             columnNumber: 27
                                                         }, this);
                                                     })
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1139,
+                                                    lineNumber: 1144,
                                                     columnNumber: 21
                                                 }, this),
                                                 fieldErrors.time && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4661,7 +4686,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: fieldErrors.time
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1197,
+                                                    lineNumber: 1198,
                                                     columnNumber: 23
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4672,7 +4697,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                             children: "Additional Message"
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1201,
+                                                            lineNumber: 1202,
                                                             columnNumber: 23
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$textarea$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Textarea"], {
@@ -4683,25 +4708,25 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                             rows: 3
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1202,
+                                                            lineNumber: 1203,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1200,
+                                                    lineNumber: 1201,
                                                     columnNumber: 21
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1131,
+                                            lineNumber: 1136,
                                             columnNumber: 19
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 1108,
+                                    lineNumber: 1113,
                                     columnNumber: 17
                                 }, this),
                                 paymentState === "failed" && paymentMessage && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Alert"], {
@@ -4711,14 +4736,14 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             className: "h-4 w-4"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1216,
+                                            lineNumber: 1217,
                                             columnNumber: 21
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["AlertTitle"], {
                                             children: "Payment Failed"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1217,
+                                            lineNumber: 1218,
                                             columnNumber: 21
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["AlertDescription"], {
@@ -4728,7 +4753,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     children: paymentMessage
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1219,
+                                                    lineNumber: 1220,
                                                     columnNumber: 23
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4748,14 +4773,14 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                     className: "w-3.5 h-3.5 mr-1.5"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                    lineNumber: 1231,
+                                                                    lineNumber: 1232,
                                                                     columnNumber: 27
                                                                 }, this),
                                                                 "Dismiss & Retry"
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1221,
+                                                            lineNumber: 1222,
                                                             columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -4768,32 +4793,32 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                     className: "w-3.5 h-3.5 mr-1.5"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                    lineNumber: 1240,
+                                                                    lineNumber: 1241,
                                                                     columnNumber: 27
                                                                 }, this),
                                                                 "Get Help on WhatsApp"
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1234,
+                                                            lineNumber: 1235,
                                                             columnNumber: 25
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1220,
+                                                    lineNumber: 1221,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1218,
+                                            lineNumber: 1219,
                                             columnNumber: 21
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 1215,
+                                    lineNumber: 1216,
                                     columnNumber: 19
                                 }, this),
                                 paymentState === "cancelled" && paymentMessage && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Alert"], {
@@ -4803,32 +4828,84 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                             className: "h-4 w-4 text-amber-600"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1250,
+                                            lineNumber: 1251,
                                             columnNumber: 21
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["AlertTitle"], {
                                             children: "Payment Cancelled"
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1251,
+                                            lineNumber: 1252,
                                             columnNumber: 21
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["AlertDescription"], {
                                             children: paymentMessage
                                         }, void 0, false, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1252,
+                                            lineNumber: 1253,
                                             columnNumber: 21
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 1249,
+                                    lineNumber: 1250,
                                     columnNumber: 19
                                 }, this),
                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                     className: "rounded-xl border bg-muted/20 p-5 space-y-4",
                                     children: [
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Button"], {
+                                            type: "button",
+                                            size: "lg",
+                                            className: "w-full bg-green-600 hover:bg-green-700 text-white",
+                                            onClick: ()=>openWhatsAppSupportOrReceipt("book"),
+                                            "data-testid": "button-book-whatsapp",
+                                            children: [
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2d$icons$2f$si$2f$index$2e$mjs__$5b$client$5d$__$28$ecmascript$29$__["SiWhatsapp"], {
+                                                    className: "w-5 h-5 mr-2"
+                                                }, void 0, false, {
+                                                    fileName: "[project]/src/components/ConsultationBookingSection.tsx",
+                                                    lineNumber: 1266,
+                                                    columnNumber: 21
+                                                }, this),
+                                                "Book via WhatsApp"
+                                            ]
+                                        }, void 0, true, {
+                                            fileName: "[project]/src/components/ConsultationBookingSection.tsx",
+                                            lineNumber: 1259,
+                                            columnNumber: 19
+                                        }, this),
+                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                            className: "relative flex py-1 items-center",
+                                            children: [
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                    className: "flex-grow border-t border-border"
+                                                }, void 0, false, {
+                                                    fileName: "[project]/src/components/ConsultationBookingSection.tsx",
+                                                    lineNumber: 1271,
+                                                    columnNumber: 21
+                                                }, this),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
+                                                    className: "flex-shrink mx-3 text-xs uppercase tracking-wider text-muted-foreground",
+                                                    children: "Or"
+                                                }, void 0, false, {
+                                                    fileName: "[project]/src/components/ConsultationBookingSection.tsx",
+                                                    lineNumber: 1272,
+                                                    columnNumber: 21
+                                                }, this),
+                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
+                                                    className: "flex-grow border-t border-border"
+                                                }, void 0, false, {
+                                                    fileName: "[project]/src/components/ConsultationBookingSection.tsx",
+                                                    lineNumber: 1275,
+                                                    columnNumber: 21
+                                                }, this)
+                                            ]
+                                        }, void 0, true, {
+                                            fileName: "[project]/src/components/ConsultationBookingSection.tsx",
+                                            lineNumber: 1270,
+                                            columnNumber: 19
+                                        }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                             className: "flex flex-col sm:flex-row sm:items-center justify-between gap-2",
                                             children: [
@@ -4839,7 +4916,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                             className: "w-5 h-5 text-accent"
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1260,
+                                                            lineNumber: 1280,
                                                             columnNumber: 23
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4849,7 +4926,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                     children: "Pay & Confirm Consultation via PayPal"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                    lineNumber: 1262,
+                                                                    lineNumber: 1282,
                                                                     columnNumber: 25
                                                                 }, this),
                                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4859,26 +4936,26 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                             className: "w-3.5 h-3.5 text-green-600"
                                                                         }, void 0, false, {
                                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                            lineNumber: 1264,
+                                                                            lineNumber: 1284,
                                                                             columnNumber: 27
                                                                         }, this),
                                                                         "Secure PayPal Checkout (PayPal Balance, Debit & Credit Cards)"
                                                                     ]
                                                                 }, void 0, true, {
                                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                    lineNumber: 1263,
+                                                                    lineNumber: 1283,
                                                                     columnNumber: 25
                                                                 }, this)
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1261,
+                                                            lineNumber: 1281,
                                                             columnNumber: 23
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1259,
+                                                    lineNumber: 1279,
                                                     columnNumber: 21
                                                 }, this),
                                                 quote?.isValid && /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4893,7 +4970,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1271,
+                                                            lineNumber: 1291,
                                                             columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
@@ -4905,19 +4982,19 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1274,
+                                                            lineNumber: 1294,
                                                             columnNumber: 25
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1270,
+                                                    lineNumber: 1290,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1258,
+                                            lineNumber: 1278,
                                             columnNumber: 19
                                         }, this),
                                         isLoadingConfig ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -4927,14 +5004,14 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     className: "w-4 h-4 animate-spin"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1283,
+                                                    lineNumber: 1303,
                                                     columnNumber: 23
                                                 }, this),
                                                 "Loading payment gateway..."
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1282,
+                                            lineNumber: 1302,
                                             columnNumber: 21
                                         }, this) : !paypalConfig?.configured ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Alert"], {
                                             variant: "destructive",
@@ -4943,14 +5020,14 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     className: "h-4 w-4"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1288,
+                                                    lineNumber: 1308,
                                                     columnNumber: 23
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["AlertTitle"], {
                                                     children: "PayPal Configuration Issue"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1289,
+                                                    lineNumber: 1309,
                                                     columnNumber: 23
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["AlertDescription"], {
@@ -4966,7 +5043,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                         children: "PAYPAL_CLIENT_ID"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                        lineNumber: 1294,
+                                                                        lineNumber: 1314,
                                                                         columnNumber: 35
                                                                     }, this),
                                                                     " and",
@@ -4976,7 +5053,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                         children: "PAYPAL_CLIENT_SECRET"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                        lineNumber: 1295,
+                                                                        lineNumber: 1315,
                                                                         columnNumber: 31
                                                                     }, this),
                                                                     " (and",
@@ -4986,7 +5063,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                         children: "PAYPAL_ENV=sandbox"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                        lineNumber: 1296,
+                                                                        lineNumber: 1316,
                                                                         columnNumber: 31
                                                                     }, this),
                                                                     ") to your",
@@ -4996,7 +5073,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                         children: ".env"
                                                                     }, void 0, false, {
                                                                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                        lineNumber: 1297,
+                                                                        lineNumber: 1317,
                                                                         columnNumber: 31
                                                                     }, this),
                                                                     " file to enable PayPal checkout."
@@ -5004,7 +5081,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                             }, void 0, true)
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1291,
+                                                            lineNumber: 1311,
                                                             columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -5018,26 +5095,26 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                     className: "w-3.5 h-3.5 mr-1.5"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                    lineNumber: 1308,
+                                                                    lineNumber: 1328,
                                                                     columnNumber: 27
                                                                 }, this),
                                                                 "Recheck Configuration"
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1301,
+                                                            lineNumber: 1321,
                                                             columnNumber: 25
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1290,
+                                                    lineNumber: 1310,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1287,
+                                            lineNumber: 1307,
                                             columnNumber: 21
                                         }, this) : sdkError ? /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Alert"], {
                                             variant: "destructive",
@@ -5046,14 +5123,14 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     className: "h-4 w-4"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1315,
+                                                    lineNumber: 1335,
                                                     columnNumber: 23
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["AlertTitle"], {
                                                     children: "Unable to Load PayPal"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1316,
+                                                    lineNumber: 1336,
                                                     columnNumber: 23
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$alert$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["AlertDescription"], {
@@ -5064,7 +5141,7 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                             children: sdkError
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1318,
+                                                            lineNumber: 1338,
                                                             columnNumber: 25
                                                         }, this),
                                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Button"], {
@@ -5078,26 +5155,26 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                                     className: "w-3.5 h-3.5 mr-1.5"
                                                                 }, void 0, false, {
                                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                                    lineNumber: 1326,
+                                                                    lineNumber: 1346,
                                                                     columnNumber: 27
                                                                 }, this),
                                                                 "Retry Loading PayPal"
                                                             ]
                                                         }, void 0, true, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1319,
+                                                            lineNumber: 1339,
                                                             columnNumber: 25
                                                         }, this)
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1317,
+                                                    lineNumber: 1337,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1314,
+                                            lineNumber: 1334,
                                             columnNumber: 21
                                         }, this) : /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
                                             className: "space-y-2",
@@ -5109,14 +5186,14 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                             className: "w-4 h-4 animate-spin"
                                                         }, void 0, false, {
                                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                            lineNumber: 1335,
+                                                            lineNumber: 1355,
                                                             columnNumber: 27
                                                         }, this),
                                                         "Initializing PayPal buttons..."
                                                     ]
                                                 }, void 0, true, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1334,
+                                                    lineNumber: 1354,
                                                     columnNumber: 25
                                                 }, this),
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
@@ -5125,92 +5202,40 @@ function ConsultationBookingSection({ preselectedServiceQuery }) {
                                                     "data-testid": "paypal-buttons-container"
                                                 }, void 0, false, {
                                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1339,
+                                                    lineNumber: 1359,
                                                     columnNumber: 23
                                                 }, this)
                                             ]
                                         }, void 0, true, {
                                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1332,
+                                            lineNumber: 1352,
                                             columnNumber: 21
-                                        }, this),
-                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                            className: "relative flex py-2 items-center",
-                                            children: [
-                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                                    className: "flex-grow border-t border-border"
-                                                }, void 0, false, {
-                                                    fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1348,
-                                                    columnNumber: 21
-                                                }, this),
-                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
-                                                    className: "flex-shrink mx-3 text-xs uppercase tracking-wider text-muted-foreground",
-                                                    children: "Or"
-                                                }, void 0, false, {
-                                                    fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1349,
-                                                    columnNumber: 21
-                                                }, this),
-                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("div", {
-                                                    className: "flex-grow border-t border-border"
-                                                }, void 0, false, {
-                                                    fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1352,
-                                                    columnNumber: 21
-                                                }, this)
-                                            ]
-                                        }, void 0, true, {
-                                            fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1347,
-                                            columnNumber: 19
-                                        }, this),
-                                        /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$src$2f$components$2f$ui$2f$button$2e$tsx__$5b$client$5d$__$28$ecmascript$29$__["Button"], {
-                                            type: "button",
-                                            size: "lg",
-                                            className: "w-full bg-green-600 hover:bg-green-700 text-white",
-                                            onClick: ()=>openWhatsAppSupportOrReceipt("book"),
-                                            "data-testid": "button-book-whatsapp",
-                                            children: [
-                                                /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2d$icons$2f$si$2f$index$2e$mjs__$5b$client$5d$__$28$ecmascript$29$__["SiWhatsapp"], {
-                                                    className: "w-5 h-5 mr-2"
-                                                }, void 0, false, {
-                                                    fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                                    lineNumber: 1362,
-                                                    columnNumber: 21
-                                                }, this),
-                                                "Book via WhatsApp"
-                                            ]
-                                        }, void 0, true, {
-                                            fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                            lineNumber: 1355,
-                                            columnNumber: 19
                                         }, this)
                                     ]
                                 }, void 0, true, {
                                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                                    lineNumber: 1257,
+                                    lineNumber: 1258,
                                     columnNumber: 17
                                 }, this)
                             ]
                         }, void 0, true, {
                             fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                            lineNumber: 882,
+                            lineNumber: 888,
                             columnNumber: 15
                         }, this)
                     }, void 0, false, {
                         fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                        lineNumber: 783,
+                        lineNumber: 789,
                         columnNumber: 11
                     }, this)
                 }, void 0, false, {
                     fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                    lineNumber: 782,
+                    lineNumber: 788,
                     columnNumber: 9
                 }, this)
             }, void 0, false, {
                 fileName: "[project]/src/components/ConsultationBookingSection.tsx",
-                lineNumber: 781,
+                lineNumber: 787,
                 columnNumber: 7
             }, this)
         ]
@@ -5876,7 +5901,7 @@ function Home() {
                                             children: [
                                                 /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])(__TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$next$2f$image$2e$js__$5b$client$5d$__$28$ecmascript$29$__["default"], {
                                                     src: "/WhatsApp Image 2026-01-03 at 17.07.18.jpeg",
-                                                    alt: "Aacharya Om Shah",
+                                                    alt: "Acharya Om Shah",
                                                     fill: true,
                                                     className: "object-cover object-top transition-transform duration-700 group-hover:scale-105"
                                                 }, void 0, false, {
@@ -5922,14 +5947,14 @@ function Home() {
                                             /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("h2", {
                                                 className: "font-serif text-4xl md:text-5xl font-bold mb-8 leading-tight",
                                                 children: [
-                                                    "Aacharya ",
+                                                    "Acharya ",
                                                     /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("span", {
                                                         className: "text-accent italic",
                                                         children: "Om Shah"
                                                     }, void 0, false, {
                                                         fileName: "[project]/src/pages/index.tsx",
                                                         lineNumber: 353,
-                                                        columnNumber: 28
+                                                        columnNumber: 27
                                                     }, this)
                                                 ]
                                             }, void 0, true, {
@@ -6237,7 +6262,7 @@ function Home() {
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                             className: "text-white/90 text-base max-w-2xl mx-auto",
-                                            children: "Learn the ancient Vedic Astrology and Vaastu with Aacharya Om Shah."
+                                            children: "Learn the ancient Vedic Astrology and Vaastu with Acharya Om Shah."
                                         }, void 0, false, {
                                             fileName: "[project]/src/pages/index.tsx",
                                             lineNumber: 398,
@@ -6677,7 +6702,7 @@ function Home() {
                                         }, this),
                                         /*#__PURE__*/ (0, __TURBOPACK__imported__module__$5b$project$5d2f$node_modules$2f$react$2f$jsx$2d$dev$2d$runtime$2e$js__$5b$client$5d$__$28$ecmascript$29$__["jsxDEV"])("p", {
                                             className: "text-white/90 text-base max-w-2xl mx-auto",
-                                            children: "Watch guidances and insights from Aacharya Om Shah"
+                                            children: "Watch guidances and insights from Acharya Om Shah"
                                         }, void 0, false, {
                                             fileName: "[project]/src/pages/index.tsx",
                                             lineNumber: 532,

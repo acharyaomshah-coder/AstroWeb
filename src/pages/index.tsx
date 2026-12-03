@@ -335,10 +335,10 @@ export default function Home() {
                 className="relative flex justify-center order-2 lg:order-1"
               >
                 <div
-                  className="max-w-md w-full aspect-square rounded-2xl overflow-hidden border-8 border-muted shadow-2xl relative cursor-pointer group"
-                  onClick={() => setSelectedImage("/astrologer-om-shah.jpg")}
+                  className="max-w-md w-full aspect-[4/5] rounded-2xl overflow-hidden border-8 border-muted shadow-2xl relative cursor-pointer group"
+                  onClick={() => setSelectedImage("/WhatsApp Image 2026-01-03 at 17.07.18.jpeg")}
                 >
-                  <Image src="/astrologer-om-shah.jpg" alt="Aacharya Om Shah" fill className="object-cover object-top transition-transform duration-700 group-hover:scale-105" />
+                  <Image src="/WhatsApp Image 2026-01-03 at 17.07.18.jpeg" alt="Acharya Om Shah" fill className="object-cover object-top transition-transform duration-700 group-hover:scale-105" />
                   <div className="absolute inset-0 bg-black/20 group-hover:bg-black/0 transition-colors duration-500"></div>
                 </div>
               </motion.div>
@@ -350,7 +350,7 @@ export default function Home() {
                 className="order-1 lg:order-2"
               >
                 <h2 className="font-serif text-4xl md:text-5xl font-bold mb-8 leading-tight">
-                  Aacharya <span className="text-accent italic">Om Shah</span>
+                  Acharya <span className="text-accent italic">Om Shah</span>
                 </h2>
 
                 <div className="space-y-6 text-base text-muted-foreground leading-relaxed">
@@ -395,7 +395,7 @@ export default function Home() {
           <div className="max-w-6xl mx-auto px-4 lg:px-8 mb-12">
             <div className="vedic-header py-10 text-center relative z-10 rounded-2xl shadow-lg border border-white/5">
               <h2 className="font-serif text-3xl md:text-4xl font-bold mb-4">Astrology & Vaastu  Courses</h2>
-              <p className="text-white/90 text-base max-w-2xl mx-auto">Learn the ancient Vedic Astrology and Vaastu with Aacharya Om Shah.</p>
+              <p className="text-white/90 text-base max-w-2xl mx-auto">Learn the ancient Vedic Astrology and Vaastu with Acharya Om Shah.</p>
             </div>
           </div>
           <div className="max-w-6xl mx-auto px-4 lg:px-8">
@@ -529,7 +529,7 @@ export default function Home() {
           <div className="max-w-6xl mx-auto px-4 lg:px-8 mb-12">
             <div className="vedic-header py-10 text-center relative z-10 rounded-2xl shadow-lg border border-white/5">
               <h2 className="font-serif text-3xl md:text-4xl font-bold mb-4">Vedic Intuition Videos</h2>
-              <p className="text-white/90 text-base max-w-2xl mx-auto">Watch guidances and insights from Aacharya Om Shah</p>
+              <p className="text-white/90 text-base max-w-2xl mx-auto">Watch guidances and insights from Acharya Om Shah</p>
             </div>
           </div>
           <div className="max-w-6xl mx-auto px-4 lg:px-8">

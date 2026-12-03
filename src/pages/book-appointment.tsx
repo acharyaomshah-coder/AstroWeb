@@ -370,7 +370,7 @@ export default function BookAppointment() {
     <>
       <SEOHead
         title="Book Your Consultation - Vedic Intuition"
-        description="Book a personalized Vedic Astrology or Vaastu consultation with Aacharya Om Shah and pay securely via PayPal."
+        description="Book a personalized Vedic Astrology or Vaastu consultation with Acharya Om Shah and pay securely via PayPal."
         keywords={[
           "Book Astrology Consultation",
           "Online Astrologer Appointment",

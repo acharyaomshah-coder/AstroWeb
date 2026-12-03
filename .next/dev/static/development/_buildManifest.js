@@ -2,23 +2,17 @@ self.__BUILD_MANIFEST = {
   "/": [
     "static/chunks/pages/index.js"
   ],
+  "/_error": [
+    "static/chunks/pages/_error.js"
+  ],
+  "/about": [
+    "static/chunks/pages/about.js"
+  ],
   "/admin": [
     "static/chunks/pages/admin.js"
   ],
   "/admin/appointments": [
     "static/chunks/pages/admin/appointments.js"
-  ],
-  "/admin/consultations": [
-    "static/chunks/pages/admin/consultations.js"
-  ],
-  "/admin/products": [
-    "static/chunks/pages/admin/products.js"
-  ],
-  "/login": [
-    "static/chunks/pages/login.js"
-  ],
-  "/profile": [
-    "static/chunks/pages/profile.js"
   ],
   "__rewrites": {
     "afterFiles": [],
