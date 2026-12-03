@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Calendar } from "@/components/ui/calendar";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -696,10 +695,13 @@ export function ConsultationBookingSection({
         <Card className="h-full">
           <CardContent className="p-6 text-center space-y-4">
             <div className="relative mb-2">
-              <Avatar className="w-32 h-32 mx-auto border-4 border-accent/20">
-                <AvatarImage src="/WhatsApp Image 2026-01-03 at 17.07.18.jpeg" className="object-cover" />
-                <AvatarFallback>AOS</AvatarFallback>
-              </Avatar>
+              <div className="w-full max-w-[240px] aspect-square mx-auto rounded-2xl overflow-hidden border-4 border-accent/20 shadow-md">
+                <img
+                  src="/astrologer-om-shah.jpg"
+                  alt="Aacharya Om Shah"
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
             </div>
             <div>
               <h3 className="font-serif text-2xl font-bold uppercase">Aacharya Om Shah</h3>

@@ -335,10 +335,10 @@ export default function Home() {
                 className="relative flex justify-center order-2 lg:order-1"
               >
                 <div
-                  className="max-w-md w-full aspect-[4/5] rounded-2xl overflow-hidden border-8 border-muted shadow-2xl relative cursor-pointer group"
-                  onClick={() => setSelectedImage("/WhatsApp Image 2026-01-03 at 17.07.18.jpeg")}
+                  className="max-w-md w-full aspect-square rounded-2xl overflow-hidden border-8 border-muted shadow-2xl relative cursor-pointer group"
+                  onClick={() => setSelectedImage("/astrologer-om-shah.jpg")}
                 >
-                  <Image src="/WhatsApp Image 2026-01-03 at 17.07.18.jpeg" alt="Aacharya Om Shah" fill className="object-cover object-top transition-transform duration-700 group-hover:scale-105" />
+                  <Image src="/astrologer-om-shah.jpg" alt="Aacharya Om Shah" fill className="object-cover object-top transition-transform duration-700 group-hover:scale-105" />
                   <div className="absolute inset-0 bg-black/20 group-hover:bg-black/0 transition-colors duration-500"></div>
                 </div>
               </motion.div>
